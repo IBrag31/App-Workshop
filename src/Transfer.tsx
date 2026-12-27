@@ -109,7 +109,11 @@ async function load(file: File) {
     else {
       restore = true;
       for (const d of parsed.devices ?? [])
-        if (Object.keys(schema.shape).some((k) => !Object.hasOwn(d, k)))
+        if (
+          Object.keys(schema.shape).some(
+            (k) => k !== "identifiers" && !Object.hasOwn(d, k),
+          )
+        )
           throw Error("Sauvegarde incomplète");
       rows = backup.parse(parsed).devices;
     }
@@ -378,7 +382,7 @@ export function StorageInfo() {
         width="90"
         alt="Workshop"
       />
-      <small>Version 0.2.1</small>
+      <small>Version 0.2.2</small>
       <p>{info}</p>
     </footer>
   );

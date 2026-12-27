@@ -33,7 +33,6 @@ button:disabled {
 .uploads label,
 .upload,
 .tabs,
-.tools,
 .stats {
   display: flex;
   align-items: center;
@@ -170,40 +169,7 @@ dialog {
   max-height: 88dvh;
   overscroll-behavior: contain;
 }
-dialog.wide {
-  width: min(95%, 680px);
-  padding-top: 0;
-  scroll-padding: 85px 0;
-}
-.wide > .line {
-  position: sticky;
-  top: 0;
-  background: var(--card);
-  z-index: 2;
-  padding: 14px 0;
-}
-.sheet {
-  overflow-wrap: anywhere;
-}
-.sheet .name {
-  flex: 1;
-}
-.name b {
-  display: block;
-  font-size: 19px;
-  margin-bottom: 6px;
-}
-.sheet > .line > em {
-  width: 68px;
-  height: 68px;
-  border-radius: 20px;
-}
-.sheet > .line > em svg {
-  width: 32px;
-  height: 32px;
-}
-em img,
-.photo img {
+em img {
   width: 100%;
   height: 100%;
   border-radius: inherit;
@@ -284,57 +250,6 @@ em img,
   font-size: 14px;
   line-height: 1.5;
 }
-.group,
-.tools {
-  margin-top: 20px;
-  padding: 12px;
-  background: var(--bg);
-  border-radius: 18px;
-}
-.group h3 {
-  margin: 4px 0 12px;
-}
-.group .link,
-.tools button,
-.photo button {
-  min-height: 44px;
-  font-size: 14px;
-}
-.group article + article {
-  border-top: 1px solid var(--btn);
-}
-.save {
-  position: sticky;
-  bottom: -1px;
-  padding: 10px 0;
-  background: var(--card);
-}
-.save p {
-  color: var(--gold);
-}
-.photo button:first-child {
-  margin-right: auto;
-  overflow-wrap: anywhere;
-}
-.photo img {
-  height: 60px;
-  width: 60px;
-  border-radius: 14px;
-}
-.photo {
-  margin-top: 12px;
-}
-.photo [aria-pressed="true"] {
-  color: var(--gold);
-}
-.zoom {
-  width: 96%;
-  padding: 12px;
-}
-.zoom img {
-  width: 100%;
-  margin-top: 12px;
-}
 .finance strong {
   overflow-wrap: anywhere;
   font-size: clamp(28px, 3.4vw, 44px);
@@ -364,9 +279,6 @@ em img,
   .totals svg {
     display: none;
   }
-  .wide {
-    padding: 0 15px 12px;
-  }
   .sheet .tabs button {
     font-size: 12px;
   }
@@ -390,21 +302,6 @@ em img,
   .records span small {
     line-height: 1.5;
   }
-  .sheet > .line > em {
-    width: 48px;
-    height: 48px;
-  }
-  .tools {
-    padding: 6px;
-  }
-  .tools button {
-    font-size: 13px;
-    gap: 5px;
-  }
-  .sheet .uploads label {
-    font-size: 12px;
-    padding: 8px;
-  }
 }
 .sheet textarea {
   font: inherit;
@@ -426,9 +323,6 @@ select {
 }
 .sheet .tick input {
   padding: 0;
-}
-.sheet > .line {
-  align-items: center;
 }
 @media (max-width: 370px) {
   .finance .totals div {

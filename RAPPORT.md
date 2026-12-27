@@ -1,32 +1,38 @@
-# Workshop 0.2.0 · Mission 02
+# Workshop 0.2.2 · Mission 02.2
 
-La version 0.2.0 prolonge la PWA de la mission 01. Le dépôt ne contient aucun fichier d’import privé. Les tests du dépôt utilisent des données synthétiques.
+Base de départ 0.2.1, commit d91af59. Le logo, les règles financières, le tableau de bord, les paramètres PWA et le schéma physique IndexedDB restent inchangés. Aucun import automatique ni remise à zéro.
 
-## Changements
+## Diagnostic et corrections
 
-- Garage avec recherche normalisée, filtres cumulables, compteurs, tris réversibles, miniatures et indicateurs financiers. La fiche comporte quatre rubriques et un mode de lecture distinct de l’édition. L’archivage garde le statut précédent et la suppression demande confirmation.
-- Identité structurée avec identifiants constructeur. Chronologie des interventions, durées, pièces, fournisseurs, suivi de commande et contrôles modifiables. Les suggestions par famille ne valent pas certification.
-- Calcul en centimes, suivi séparé des projets, frais prévisionnels, coûts engagés et ventes réelles. Tableau de bord mensuel et global. La courbe illustrative est réservée à la démonstration.
-- Photographies locales encodées en JPEG. Dimension maximale de 1 600 pixels, portée à 2 800 pour les plaques. Miniatures de 220 pixels. Les images font partie du dossier IndexedDB et de la sauvegarde. Les originaux ne sont pas conservés.
-- Export et restauration JSON v1, import CSV, JSON plat et XLSX. Prévisualisation, validation de schéma, vérification des images et détection des doublons avant insertion atomique. Aucune écriture avant confirmation. La restauration ne fusionne pas les champs de fiches en conflit.
-- Le stockage conserve le nom, les magasins et la version IndexedDB. Les anciens statuts sont adaptés à la lecture. Acquisition devient Acquis. Une ancienne archive sans statut précédent se restaure en Acquis. Les dates absentes ne sont pas reconstituées. Un numéro de révision protège contre les modifications concurrentes.
-- L’interface garde la palette, la navigation et les icônes de la première mission. En-têtes et simulateur plus compacts, pied de page avec version et estimation du stockage. Aucune nouvelle infrastructure distante.
+Sur une fenêtre Chromium de 390 × 844 px, le sélecteur général des boutons de dialogue imposait 44 px aux actions textuelles. Le contenu d’Archiver atteignait 60 px de haut et celui de Supprimer 75 px. Les retours à la ligne forcés aggravaient le problème. La fenêtre mesurait 743 px en Identité et 398 px en Photos. Son en-tête collant partageait le défilement du contenu avec les rubriques.
 
-## Vérifications avant publication
+La fiche utilise désormais le défilement du document, sans fenêtre interne ni navigation principale. L’en-tête et les onglets ont des positions réservées tenant compte de la zone sûre supérieure. La barre d’enregistrement protège la zone inférieure. Les actions textuelles utilisent la largeur du menu, les boutons ronds gardent leur diamètre et les textes longs peuvent revenir à la ligne. Le focus clavier est visible en champagne ou bleu glacier. Le Garage reste monté et masqué pour retrouver l’état des filtres au retour.
 
-| Contrôle | Résultat observé |
+## Changements fonctionnels
+
+- Garage compact, chevron circulaire dans la ligne entièrement cliquable, références absentes masquées et montants adaptés au statut. Les gains sont signés en vert, les pertes en rouge. L’archivage conserve les données de vente.
+- Identité en cartes, codes spécifiques facultatifs sans transformation du texte historique, scanner annoncé sans OCR.
+- Carnet de réparation avec édition directe, chronologie, pièces, modèles de contrôle, progression et avertissement relatif à la sécurité. Les prix de pièces ne créent aucune dépense implicite.
+- Finances avec répartition des frais réels, désignation des dépenses, durée cumulée et correction manuelle, indicateurs de revente et saisie de vente confirmée. Les catégories mixtes ne sont pas artificiellement ventilées.
+- Galerie par catégories, photographie principale, reclassement, import de fichier, capture native et suppression confirmée. La catégorie historique Panne est présentée comme Avant réparation. Le format JPEG, les miniatures et la définition supérieure des plaques sont conservés.
+- Conservation du magasin devices et du format de sauvegarde v1. Le bloc des identifiants, le prix indicatif et le libellé de dépense sont facultatifs. Les anciennes sauvegardes restent acceptées.
+
+## Contrôles automatisés reproductibles
+
+| Commande | Résultats avant publication |
 | --- | --- |
-| TypeScript, Vite et Workbox | Compilation réussie et génération du manifeste, du cache et du Service Worker. |
-| check.mjs | Navigation des cinq onglets sur 320, 390, 768 et 1 280 px, critères Chromium, périmètre, icônes et rechargement hors connexion validés. |
-| garage-test.mjs | Création, modification, recherche, marque, statut, archivage, restauration, suppression, intervention, photo importée puis retirée, export et restauration avec photo, fermeture et réouverture du profil, séparation des modes validés. |
-| finance-test.mjs | Centimes, prévisionnel, gain horaire, mois, vente, archivage et ROI validés. |
-| Import | CSV confirmé, répétition bloquée, restauration invalide rejetée. Prévisualisations JSON et XLSX vérifiées localement. |
-| Recette privée | Import dans un profil temporaire supprimé après test. Montants individuels et indicateurs globaux conformes aux valeurs fournies. Aucune opération sans date dans la vue mensuelle. |
-| Mise à jour locale | Création en 0.1.0, remplacement des fichiers par la 0.2.0, fermeture de l’ancien client, activation puis ouverture hors connexion. Identité, statut renommé, intervention prévue et mode réel retrouvés. |
-| Console | Aucune erreur JavaScript ou console sur les parcours automatisés de la version finale locale. |
+| npm run build | TypeScript, Vite et précache Workbox réussis. Avertissements de compilation non bloquants des bibliothèques Lucide et Zod. |
+| node finance-test.mjs | Centimes, prévisions, acquisition, temps, coûts, ROI et vente archivée conformes. |
+| node check.mjs | Navigation, affichage, manifeste, périmètre, installation Chromium, accès hors ligne, réouverture et contrôle des erreurs console réussis. |
+| node garage-test.mjs | Création, modification, filtres, intervention, pièce, contrôles, dépense, photo, retour, archivage, restauration, suppression confirmée, sauvegarde avec photo, persistance, changement de mode, doublons, statut et vente après rechargement réussis. |
 
-Les tests de navigation, de gestion et de finances sont aussi exécutés avant publication par GitHub Actions. Le README détaille les commandes et la procédure de mise à jour.
+## Vérifications complémentaires en navigateur local
 
-## Limites
+- Profils Chromium temporaires et isolés. Aucune opération destructive sur un appareil utilisateur. Les quatre rubriques ont été capturées aux largeurs 320, 375, 390, 402, 768 et 1 280 px CSS. Inspection des captures, mesure du débordement horizontal et contrôle de la séparation en-tête et rubriques après défilement. Aucun chevauchement détecté. Retour à la position initiale dans une liste de 18 appareils, dernière ligne accessible au-dessus de la barre principale.
+- Édition aux mêmes largeurs avec nom long. Vérification des champs E-Nr et FD, reclassement d’image, changement de photo principale, réouverture après actualisation, modification et retrait de lignes, refus de suppression et d’abandon. Les deux annulations conservent le dossier.
+- Mise à jour locale de la version 0.2.1 vers 0.2.2 sur la même origine. Comparaison intégrale de cinq dossiers synthétiques avant et après activation et redémarrage hors connexion. Données identiques. Ancienne sauvegarde reconnue avec doublons bloqués.
+- Le jeu de référence privé a été contrôlé en mémoire sans import dans IndexedDB. Les huit indicateurs correspondent aux références de la mission. Aucun fichier privé, montant historique ni capture réelle inclus dans le dépôt. Les dossiers présents sur les appareils de l’utilisateur n’ont pas été lus ni modifiés.
 
-Tests sur Chromium avec écrans simulés. L’installation Safari, la caméra réelle et les formats photo propres à chaque appareil Apple restent à valider sur matériel. Le sélecteur natif dépend des possibilités du navigateur. Les photos et exports volumineux dépendent de la mémoire et du quota local. La sauvegarde est non chiffrée et sans synchronisation. Les rubriques de stock global, fournisseurs centralisés, base de connaissances et notifications restent préparatoires. Aucun OCR, enrichissement constructeur ou moteur complet de simulation.
+## Vérifications restant sur matériel
+
+Sur un véritable iPhone, vérifier le rendu des zones sûres en portrait et paysage, le clavier décimal français, les sélecteurs natifs de date, la capture caméra, le décodage HEIC, le changement de version depuis l’icône et le lancement en mode avion. Le test Chromium ne reproduit pas ces comportements spécifiques à Safari et iOS. Conserver une sauvegarde externe avant toute manipulation du stockage.

@@ -1,4 +1,4 @@
-# App-Workshop 0.2.1
+# App-Workshop 0.2.2
 
 PWA en français pour la réparation et la revente d’électroménager. React, TypeScript, Vite et IndexedDB. Aucun service distant requis.
 
@@ -15,6 +15,19 @@ Sur iPhone ou iPad, ouvrir l’URL HTTPS dans Safari, choisir Partager puis Sur 
 Dans Garage, le bouton + ouvre la création. Seul le type est obligatoire. Le statut initial proposé est Acquis. Choisir Acquisition envisagée pour un projet. Ouvrir une fiche, toucher le crayon, modifier les rubriques souhaitées puis enregistrer. L’étoile désigne la miniature. Une liste de contrôles est propre à chaque appareil. Les suggestions par type sont modifiables et ne constituent aucune certification.
 
 Le tri Date utilise la date d’acquisition, à défaut la création locale. Les imports sans date restent en fin de liste. L’archivage conserve les finances et le statut précédent. La suppression confirmée retire la fiche et ses photos.
+
+## Utiliser la fiche plein écran
+
+Le bouton retour ramène à la recherche, aux filtres et à la position précédente du Garage. Un dossier dont le statut vient de changer peut ne plus correspondre au filtre actif. La barre principale disparaît dans la fiche. Les quatre rubriques restent accessibles pendant le défilement.
+
+- **Identité** regroupe les informations de l’appareil. Les anciens codes restent dans Identifiants constructeur ou Autres identifiants. Les champs E-Nr et FD apparaissent pour les marques concernées, PNC pour les familles compatibles. Le scanner est un emplacement réservé.
+- **Réparation** permet de saisir le diagnostic, les interventions datées, les pièces et les contrôles. Les suggestions commencent décochées. Le prix d’une pièce est indicatif. Comptabiliser l’achat une seule fois dans Finances, en vérifiant les dépenses déjà présentes.
+- **Finances** détaille les coûts réels et affiche les prévisions séparément. La catégorie combinée Pièces et livraison reste groupée si la ventilation est inconnue. Utiliser **Enregistrer une vente** sur un appareil acquis, saisir le montant et la date, puis confirmer. Pour corriger une vente passée, utiliser le crayon. Toute modification du montant ou de la date demande confirmation.
+- **Photos** propose la caméra et la photothèque. Ouvrir une image pour la reclasser, la choisir comme principale ou la retirer. Une même image peut apparaître dans sa catégorie et en couverture sans être stockée deux fois.
+
+Le crayon ouvre l’édition. Les ajouts, changements de photo et contrôles cochés sont à valider avec **Enregistrer**. **Annuler** permet d’abandonner le brouillon. En consultation, la pastille de statut agit directement sur le dossier. Le menu à trois points donne accès à l’archivage, à la restauration et à la suppression définitive avec confirmation.
+
+La mise à jour 0.2.2 réutilise la base et les dossiers existants sans import initial. Ne pas réimporter les données pour mettre à jour l’application. Les sauvegardes 0.2.1 restent lisibles. Les nouveaux champs facultatifs ne sont pas destinés à une restauration dans une ancienne version de Workshop.
 
 ## Sauvegarde et import privés
 

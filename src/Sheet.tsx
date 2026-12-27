@@ -1,5 +1,12 @@
-import { useState } from "react";
+import { useState, useEffect, type ReactNode } from "react";
 import {
+  ChevronLeft,
+  Ellipsis,
+  ChevronDown,
+  ScanLine,
+  Clock,
+  Check,
+  Circle,
   ContactRound,
   Wrench,
   Wallet,
@@ -17,12 +24,12 @@ import {
   statuses,
   money,
   finance,
-  percent,
   normalize,
   pending,
   sold,
 } from "./model";
-import { Thumb } from "./Garage";
+import { duration, Investment, Returns, euros } from "./Investment";
+import { Thumb, Result, investment } from "./Garage";
 import { PicturesPanel } from "./Pictures";
 
 function controls(type: string) {
@@ -39,22 +46,6 @@ function controls(type: string) {
     return ["Température stabilisée", "Fermeture de porte"];
   return [];
 }
-const identity = {
-  type: "Type d’appareil",
-  brand: "Marque",
-  model: "Modèle",
-  ref: "Référence commerciale",
-  technical: "Référence technique",
-  serial: "Numéro de série",
-  maker: "Identifiants constructeur (E-Nr, FD, PNC…)",
-  year: "Année de fabrication",
-  original: "Prix neuf d’origine",
-  acquired: "Date d’acquisition",
-  source: "Provenance",
-  condition: "État général",
-  specs: "Caractéristiques techniques",
-  notes: "Notes complémentaires",
-};
 const repairs = {
   symptoms: "Symptômes constatés",
   diagnosis: "Diagnostic",
@@ -62,13 +53,6 @@ const repairs = {
   measures: "Mesures techniques",
   repairNotes: "Notes de réparation",
   plan: "Intervention prévue",
-};
-const financial = {
-  purchase: "Prix d’achat",
-  estimate: "Prix de revente estimé",
-  sale: "Prix de vente réel",
-  sold: "Date de vente",
-  minutes: "Temps total (min, remplace le cumul des interventions)",
 };
 const blank = {
   expenses: {
@@ -93,12 +77,13 @@ const blocks = {
     },
   ],
   parts: [
-    "Pièces nécessaires",
+    "Pièces détachées",
     "Ajouter une pièce",
     {
       name: "Pièce",
       ref: "Référence",
       supplier: "Fournisseur",
+      price: "Prix indicatif",
       state: "Suivi",
     },
   ],
@@ -111,6 +96,7 @@ const blocks = {
     "Dépenses hors achat",
     "Ajouter une dépense",
     {
+      title: "Désignation",
       category: "Catégorie",
       amount: "Montant",
       date: "Date de dépense",
@@ -128,7 +114,7 @@ const options: Record<string, readonly string[]> = {
     "Pièces et livraison",
   ],
 };
-const amounts = ["amount", "purchase", "estimate", "sale", "original"];
+const amounts = ["price", "amount", "purchase", "estimate", "sale", "original"];
 type Values = Record<string, unknown>;
 function Field({
   name,
@@ -149,21 +135,27 @@ function Field({
   const [raw, set] = useState<string>();
   if (!edit)
     return (
-      <div className="datum">
+      <div className={"datum datum-" + name}>
         <small>{label}</small>
-        {value === null
-          ? "Non renseigné"
-          : typeof value === "boolean"
-            ? value
-              ? "Oui"
-              : name === "done" && label === "Réalisée"
-                ? "Prévue"
-                : "Non"
-            : euro
-              ? money(Number(value))
-              : date
-                ? String(value).split("-").reverse().join("/")
-                : String(value)}
+        {value == null ? (
+          <span>—</span>
+        ) : typeof value === "boolean" ? (
+          value ? (
+            "Oui"
+          ) : name === "done" && label === "Réalisée" ? (
+            "Prévue"
+          ) : (
+            "Non"
+          )
+        ) : euro ? (
+          money(Number(value))
+        ) : name === "minutes" ? (
+          duration(Number(value))
+        ) : date ? (
+          String(value).split("-").reverse().join("/")
+        ) : (
+          String(value)
+        )}
       </div>
     );
   const str = value == null ? "" : String(value);
@@ -171,6 +163,7 @@ function Field({
     return (
       <label className="tick">
         <input
+          name={name}
           type="checkbox"
           checked={value}
           onChange={(e) => change(e.target.checked)}
@@ -184,7 +177,11 @@ function Field({
       {euro ? " (€)" : ""}
       {name === "type" ? " *" : ""}
       {options[name] ? (
-        <select value={str} onChange={(e) => change(e.target.value)}>
+        <select
+          name={name}
+          value={str}
+          onChange={(e) => change(e.target.value)}
+        >
           {Array.from(new Set([...options[name], str])).map((o) => (
             <option key={o}>{o}</option>
           ))}
@@ -206,14 +203,14 @@ function Field({
           onChange={(e) =>
             change(e.target.value || (name === "type" ? "" : null))
           }
-          placeholder="Non renseigné"
+          placeholder="—"
         />
       ) : num ? (
         <input
           name={name}
           type="text"
           inputMode={euro ? "decimal" : "numeric"}
-          placeholder="Non renseigné"
+          placeholder="—"
           value={
             raw ??
             (euro && str
@@ -236,7 +233,7 @@ function Field({
         <input
           name={name}
           type={date ? "date" : "text"}
-          placeholder="Non renseigné"
+          placeholder="—"
           value={str}
           onChange={(e) =>
             change(e.target.value || (name === "type" ? "" : null))
@@ -246,34 +243,13 @@ function Field({
     </label>
   );
 }
-export function Metrics({ d }: { d: Device }) {
-  const f = finance(d);
-  return (
-    <div className="details">
-      {Object.entries({
-        "Coût total réel": money(f.cost),
-        "Capital engagé": money(f.capital),
-        "Dépenses prévues": money(f.forecast),
-        "Bénéfice réalisé": money(f.actual),
-        "Bénéfice potentiel": money(f.potential),
-        [sold(d) ? "ROI réalisé" : "ROI potentiel"]: percent(f.roi),
-        [sold(d) ? "Gain horaire réalisé" : "Gain horaire potentiel"]: money(
-          f.hour,
-        ),
-      }).map(([k, v]) => (
-        <div className="datum" key={k}>
-          <small>{k}</small>
-          {v}
-        </div>
-      ))}
-    </div>
-  );
-}
 export function Sheet({
+  back,
   original,
   readonly,
   commit,
 }: {
+  back: () => void;
   original?: Device;
   readonly: boolean;
   commit: (d: Device | null) => Promise<void>;
@@ -297,8 +273,81 @@ export function Sheet({
     [busy, setBusy] = useState(false),
     [error, fail] = useState(""),
     [generation, reset] = useState(0);
-  const f = finance(d);
+  const f = finance(d),
+    inv = investment(d);
+  const [panel, popup] = useState<"menu" | "status" | "sale" | null>(null);
+  const [sale, setSale] = useState<number | null>(null),
+    [date, setDate] = useState<string | null>(null);
+
+  const [dirty, markDirty] = useState(false);
+  useEffect(() => {
+    if (!dirty && !(panel === "sale" && (sale !== null || date))) return;
+    function warn(e: BeforeUnloadEvent) {
+      e.preventDefault();
+      e.returnValue = "";
+    }
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty, panel, sale, date]);
+  function leave(cancel = false) {
+    if (
+      busy ||
+      (dirty && !confirm("Abandonner les modifications non enregistrées ?"))
+    )
+      return;
+    if (cancel && original) {
+      markDirty(false);
+      update(original);
+      editing(false);
+      fail("");
+      reset(generation + 1);
+    } else back();
+  }
+  function begin(target?: string) {
+    editing(true);
+    popup(null);
+    if (target)
+      requestAnimationFrame(() => {
+        const el = document.getElementById(target);
+        el?.scrollIntoView({ block: "start" });
+        el?.querySelector<HTMLElement>("input,textarea,select")?.focus({
+          preventScroll: true,
+        });
+      });
+  }
+  function navigate(i: number) {
+    move(i);
+    window.scrollTo(0, 0);
+  }
+  function card(
+    id: string,
+    title: string,
+    content: ReactNode,
+    action?: ReactNode,
+  ) {
+    return (
+      <section id={id} className="block">
+        <div className="blockTitle">
+          <h2>{title}</h2>
+          {!readonly &&
+            (action ??
+              (!edit && (
+                <button
+                  className="round"
+                  aria-label={"Modifier · " + title}
+                  onClick={() => begin(id)}
+                >
+                  <Pencil size={17} />
+                </button>
+              )))}
+        </div>
+        {content}
+      </section>
+    );
+  }
+
   function patch(v: Values) {
+    markDirty(true);
     update((old) => ({ ...old, ...v }));
   }
   function fields(
@@ -331,79 +380,172 @@ export function Sheet({
           String(b.item.date ?? "9999"),
         ),
       );
-    return (
-      <div className="group">
-        <h3>{title}</h3>
+    const checked = d.checks.filter((c) => c.done).length;
+    const suggest = controls(d.type || "");
+    function change(i: number, v: Values) {
+      editing(true);
+      patch({
+        [k]: items.map((item, j) => (i === j ? { ...item, ...v } : item)),
+      });
+    }
+    function append() {
+      patch({
+        [k]: [
+          ...items,
+          k === "expenses"
+            ? { ...blank.expenses, forecast: pending(d) }
+            : blank[k],
+        ],
+      });
+      begin(k + items.length);
+    }
+    return card(
+      k,
+      title,
+      <>
         {k === "checks" && (
-          <p>
-            Liste personnalisée · {d.type}. Aide au suivi, sans certification de
-            sécurité.
-          </p>
-        )}
-        {k === "checks" &&
-          edit &&
-          !items.length &&
-          controls(d.type ?? "").length > 0 && (
-            <button
-              className="link"
-              onClick={() =>
-                patch({
-                  checks: controls(d.type).map((label) => ({
-                    label,
-                    done: false,
-                  })),
-                })
-              }
-            >
-              Utiliser les suggestions pour ce type
-            </button>
-          )}
-        {!items.length && <small>Non renseigné</small>}
-        {ordered.map(({ item, i }) => (
-          <article key={i}>
-            {fields(labels, item, (v) =>
-              patch({
-                [k]: items.map((it, j) => (i === j ? { ...it, ...v } : it)),
-              }),
-            )}
-            {edit && (
+          <>
+            <div className="progress">
+              <progress value={checked} max={items.length || 1} />
+              <b>
+                {checked} / {items.length}
+              </b>
+            </div>
+            <p>Suivi personnalisé, sans certification de sécurité.</p>
+            {!items.length && !!suggest.length && !readonly && (
               <button
                 className="link"
                 onClick={() => {
-                  patch({ [k]: items.filter((_, j) => i !== j) });
-                  reset(generation + 1);
+                  editing(true);
+                  patch({
+                    checks: suggest.map((label) => ({ label, done: false })),
+                  });
                 }}
               >
-                <Trash2 size={16} />
-                Retirer
+                Suggestions · {d.type}
               </button>
             )}
-          </article>
-        ))}
-        {edit && (
-          <button
-            className="link"
-            onClick={() =>
-              patch({
-                [k]: [
-                  ...items,
-                  k === "expenses"
-                    ? { ...blank.expenses, forecast: pending(d) }
-                    : blank[k],
-                ],
-              })
-            }
-          >
-            <Plus />
-            {add}
-          </button>
+          </>
         )}
-      </div>
+        {k === "parts" && (
+          <p>
+            Prix indicatifs. Saisissez chaque achat une seule fois dans Finances
+            → Dépenses.
+          </p>
+        )}
+        {!items.length && (
+          <p>
+            {
+              {
+                jobs: "Aucune intervention enregistrée",
+                expenses: "Aucune dépense supplémentaire",
+                parts: "Aucune pièce renseignée",
+                checks: "Aucun contrôle défini",
+              }[k]
+            }
+          </p>
+        )}
+        {ordered.map(({ item, i }) => {
+          const job = d.jobs[i],
+            e = d.expenses[i],
+            part = d.parts[i],
+            c = d.checks[i];
+          return (
+            <article id={k + i} key={i}>
+              {!edit ? (
+                <div className="entry">
+                  {k === "jobs" ? (
+                    <>
+                      <i className={job.done ? "gain" : ""}>
+                        {job.done ? <Check /> : <Clock />}
+                      </i>
+                      <div>
+                        <b>{job.description}</b>
+                        <small>
+                          {job.done ? "Réalisée" : "Prévue"} ·{" "}
+                          {job.date?.split("-").reverse().join("/") ||
+                            "Sans date"}{" "}
+                          · {duration(job.minutes)}
+                        </small>
+                      </div>
+                    </>
+                  ) : k === "expenses" ? (
+                    <>
+                      <div>
+                        <b>{e.title || e.category}</b>
+                        <small>
+                          {e.title && e.category + " · "}
+                          {e.forecast ? "Prévisionnelle" : "Réelle"}
+                          {e.date &&
+                            " · " + e.date.split("-").reverse().join("/")}
+                        </small>
+                      </div>
+                      <b>{euros(e.amount)}</b>
+                    </>
+                  ) : k === "parts" ? (
+                    <>
+                      <div>
+                        <b>{part.name}</b>
+                        <small>
+                          {[part.ref, part.supplier, part.state]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </small>
+                      </div>
+                      <b>{euros(part.price)}</b>
+                    </>
+                  ) : (
+                    <label className="tick">
+                      <input
+                        type="checkbox"
+                        checked={c.done}
+                        disabled={readonly}
+                        onChange={() => change(i, { done: !c.done })}
+                      />
+                      {c.label}
+                    </label>
+                  )}
+                  {!readonly && (
+                    <button
+                      aria-label={"Modifier · " + title + " " + (i + 1)}
+                      className="round"
+                      onClick={() => begin(k + i)}
+                    >
+                      <Pencil size={16} />
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <>
+                  {fields(labels, item, (v) => change(i, v))}
+                  <button
+                    className="loss remove"
+                    onClick={() => {
+                      if (confirm("Retirer cette ligne ?")) {
+                        patch({ [k]: items.filter((_, j) => i !== j) });
+                        reset(generation + 1);
+                      }
+                    }}
+                  >
+                    <Trash2 size={17} />
+                    Retirer
+                  </button>
+                </>
+              )}
+            </article>
+          );
+        })}
+      </>,
+      <button className="round" aria-label={add} onClick={append}>
+        <Plus size={21} />
+      </button>,
     );
   }
   async function persist(next: Device | null) {
     try {
       if (next) {
+        if (next.year !== null && (next.year < 1800 || next.year > 2200))
+          throw Error("Identité · saisissez une année entre 1800 et 2200.");
         if (!next.type?.trim()) throw Error("Renseignez le type d’appareil.");
         if (
           original &&
@@ -412,6 +554,22 @@ export function Sheet({
           !confirm(
             "Confirmer l’acquisition et comptabiliser le prix d’achat renseigné ?",
           )
+        )
+          return;
+        if (
+          original &&
+          sold(original) &&
+          (original.sale !== next.sale ||
+            original.sold !== next.sold ||
+            !sold(next)) &&
+          !confirm("Confirmer la modification de la vente historique ?")
+        )
+          return;
+        if (
+          sold(next) &&
+          (!original || !sold(original)) &&
+          next.sale !== null &&
+          !confirm("Confirmer la vente à " + money(next.sale) + " ?")
         )
           return;
         if (original?.status !== next.status)
@@ -440,41 +598,128 @@ export function Sheet({
       }
       setBusy(true);
       await commit(next);
+      if (next && original) {
+        update({ ...next, revision: next.revision + 1 });
+        markDirty(false);
+        editing(false);
+        reset(generation + 1);
+        fail("");
+        popup(null);
+        setBusy(false);
+      }
     } catch (e) {
-      fail(e instanceof Error ? e.message : "Échec de l’enregistrement");
+      fail(
+        e instanceof DOMException && e.name === "QuotaExceededError"
+          ? "Stockage plein. Libérez de l’espace ou retirez une photo, puis réessayez."
+          : e instanceof Error
+            ? e.message
+            : "Échec de l’enregistrement",
+      );
       setBusy(false);
     }
   }
+  const brand = normalize(d.brand ?? "");
+  const ids: Record<string, string> = {};
+  if (/bosch|siemens|neff|gaggenau|balay/.test(brand) || d.identifiers?.enr)
+    ids.enr = "E-Nr";
+  if (/bosch|siemens|neff|gaggenau|balay/.test(brand) || d.identifiers?.fd)
+    ids.fd = "FD";
+  if (/electrolux|aeg|zanussi|arthurmartin/.test(brand) || d.identifiers?.pnc)
+    ids.pnc = "PNC";
+  const cumulative = d.jobs.reduce(
+    (t, j) => t + (j.done ? (j.minutes ?? 0) : 0),
+    0,
+  );
+  const archived = d.status === "Archivé";
+  function closePanel() {
+    if (
+      panel === "sale" &&
+      (sale !== null || date) &&
+      !confirm("Abandonner la saisie de la vente ?")
+    )
+      return;
+    popup(null);
+    fail("");
+  }
+  function changeStatus(status: Device["status"]) {
+    popup(null);
+    if (status === d.status) return;
+    if (edit) {
+      patch({ status });
+      return;
+    }
+    if (status === "Vendu") {
+      startSale();
+      return;
+    }
+    if (sold(d) && (d.sale !== null || d.sold)) {
+      fail(
+        "Pour corriger une vente, modifiez ensemble son statut et ses données dans Finances.",
+      );
+      return;
+    }
+    persist({ ...d, status });
+  }
+  function startSale() {
+    setSale(null);
+    setDate(null);
+    fail("");
+    popup("sale");
+  }
   return (
-    <div className="sheet" data-edit={edit}>
-      <div className="line">
-        <Thumb d={d} />
-        <div className="name">
-          <b>
-            {d.type || "Nouvel appareil"} {d.brand}
-          </b>
-          <small>{d.ref || "Référence non renseignée"}</small>
-          <small>{d.status}</small>
-        </div>
+    <main className="sheet">
+      <header className="bar">
+        <button
+          className="round"
+          disabled={busy}
+          aria-label="Retour"
+          onClick={() => leave()}
+        >
+          <ChevronLeft />
+        </button>
+        <h1 tabIndex={-1}>
+          {original ? "Fiche appareil" : "Ajouter un appareil"}
+        </h1>
         {!readonly && !edit && (
-          <button aria-label="Modifier" onClick={() => editing(true)}>
-            <em>
+          <>
+            <button
+              className="round"
+              aria-label="Modifier"
+              onClick={() => begin()}
+            >
               <Pencil size={20} />
-            </em>
-          </button>
+            </button>
+            <button
+              className="round"
+              aria-label="Actions de la fiche"
+              aria-haspopup="dialog"
+              onClick={() => popup("menu")}
+            >
+              <Ellipsis />
+            </button>
+          </>
         )}
-      </div>
-      <div className="details figures">
+      </header>
+      <div className="device">
+        <Thumb d={d} />
         <div>
-          <small>Capital engagé</small>
-          {money(f.capital)}
-        </div>
-        <div>
-          <small>Bénéfice {sold(d) ? "réalisé" : "estimé"}</small>
-          {money(f.profit)}
+          <h2>
+            {d.type || "Nouvel appareil"} {d.brand}
+          </h2>
+          <small>{d.ref || d.model || "—"}</small>
+          {!edit && (
+            <button
+              className={"status tone t" + statuses.indexOf(d.status)}
+              disabled={readonly || archived || busy}
+              onClick={() => popup("status")}
+            >
+              {d.status}
+              {!readonly && !archived && <ChevronDown size={16} />}
+            </button>
+          )}
         </div>
       </div>
-      {edit && d.status !== "Archivé" && (
+      {edit && !archived && (
         <label>
           Statut
           <select
@@ -488,119 +733,292 @@ export function Sheet({
           </select>
         </label>
       )}
-      {pending(d) && (
-        <p>Projet · Les montants restent prévisionnels jusqu’à confirmation.</p>
-      )}
-      <div className="grid actions tabs">
+      {pending(d) && <p>Projet · Aucun capital engagé avant confirmation.</p>}
+      <section className="figures">
+        <div>
+          <small>{inv.label}</small>
+          <b>{euros(inv.value)}</b>
+        </div>
+        <div>
+          <small>Bénéfice {sold(d) ? "réalisé" : "potentiel"}</small>
+          <Result value={f.profit} />
+        </div>
+      </section>
+      <div className="tabs">
         {[ContactRound, Wrench, Wallet, Images].map((Icon, i) => (
           <button
             disabled={busy}
             key={i}
             aria-pressed={tab === i}
-            onClick={() => move(i)}
+            onClick={() => navigate(i)}
           >
             <em>
-              <Icon />
+              <Icon size={22} />
             </em>
             {["Identité", "Réparation", "Finances", "Photos"][i]}
           </button>
         ))}
       </div>
-      {tab === 0 && (
-        <>
-          {fields(identity)}
-          <small>Identifiant · {d.id}</small>
-          <h3>Historique des statuts</h3>
-          {!d.history.length && <small>Aucun changement enregistré</small>}
-          {d.history.map((h) => (
-            <p key={h.at}>
-              {new Date(h.at).toLocaleString("fr")} · {h.status}
-            </p>
-          ))}
-        </>
-      )}
-      {tab === 1 && (
-        <>
-          {fields(repairs)}
-          {group("jobs")}
-          {group("parts")}
-          {group("checks")}
-        </>
-      )}
-      {tab === 2 && (
-        <>
-          <Metrics d={d} />
-          <p>
-            Hors valorisation du travail. Le potentiel déduit aussi les frais
-            prévus. Une vente réelle exige le statut Vendu.
-          </p>
-          {fields({
-            ...financial,
-            purchase: pending(d) ? "Prix d’achat envisagé" : "Prix d’achat",
-          })}
-          {group("expenses")}
-        </>
-      )}
-      {tab === 3 && (
-        <PicturesPanel
-          pics={d.pictures}
-          edit={edit}
-          change={(pictures) => patch({ pictures })}
-          busy={busy}
-          setBusy={setBusy}
-        />
-      )}
-      {!readonly && !edit && (
-        <div className="line tools">
-          <button
-            onClick={() =>
-              persist(
-                d.status === "Archivé"
-                  ? { ...d, status: d.previous!, previous: null }
-                  : { ...d, previous: d.status, status: "Archivé" },
-              )
-            }
-          >
-            {d.status === "Archivé" ? (
+      <div className="panels" key={tab}>
+        {tab === 0 && (
+          <>
+            {card(
+              "identity",
+              "Identification",
               <>
-                <ArchiveRestore />
-                Restaurer
-              </>
-            ) : (
-              <>
-                <Archive />
-                Archiver
-              </>
+                {fields({
+                  type: "Type d’appareil",
+                  brand: "Marque",
+                  model: "Modèle",
+                  ref: "Référence commerciale",
+                  technical: "Référence technique",
+                  serial: "Numéro de série",
+                })}
+                {Object.keys(ids).length > 0 &&
+                  fields(ids, d.identifiers ?? {}, (v) =>
+                    patch({ identifiers: { ...d.identifiers, ...v } }),
+                  )}
+                {fields({
+                  maker: Object.keys(ids).length
+                    ? "Autres identifiants"
+                    : "Identifiants constructeur",
+                })}
+                <p className="placeholder">
+                  <ScanLine size={19} />
+                  Scanner la plaque · À venir
+                </p>
+              </>,
             )}
-          </button>
-          <button
-            onClick={() => {
-              if (
-                confirm(
-                  "Supprimer définitivement cette fiche et toutes ses photos ?",
-                )
-              )
-                persist(null);
+            {card(
+              "specs",
+              "Caractéristiques techniques",
+              fields({
+                year: "Année de fabrication",
+                original: "Prix neuf d’origine",
+                specs: "Caractéristiques · " + (d.type || "Appareil"),
+              }),
+            )}
+            {card(
+              "acquisition",
+              "Acquisition",
+              fields({
+                acquired: "Date d’achat",
+                source: "Provenance",
+                condition: "État général",
+              }),
+            )}
+            {card("notes", "Notes complémentaires", fields({ notes: "Notes" }))}
+            {card(
+              "history",
+              "Historique des statuts",
+              <>
+                {d.history.map((h, i) => (
+                  <p key={i}>
+                    {h.status} · {new Date(h.at).toLocaleString("fr")}
+                  </p>
+                ))}
+                <small>Identifiant · {d.id}</small>
+              </>,
+              <></>,
+            )}
+          </>
+        )}
+        {tab === 1 && (
+          <>
+            {card("diagnostic", "Diagnostic", fields(repairs))}
+            {group("jobs")}
+            {group("parts")}
+            {group("checks")}
+          </>
+        )}
+        {tab === 2 && (
+          <>
+            {card(
+              "cost",
+              "Investissement total",
+              <>
+                <Investment d={d} />
+                {edit &&
+                  fields({
+                    purchase: pending(d) ? "Achat envisagé" : "Prix d’achat",
+                    acquired: "Date d’achat",
+                  })}
+              </>,
+            )}
+            {group("expenses")}
+            {card(
+              "time",
+              "Temps de travail",
+              <>
+                <p>Interventions réalisées · {duration(cumulative)}</p>
+                {fields({ minutes: "Durée manuelle (min)" })}
+                <p>
+                  La durée manuelle remplace le cumul pour le gain horaire.
+                  Videz le champ pour réutiliser le cumul.
+                </p>
+              </>,
+            )}
+            {card(
+              "resale",
+              "Revente",
+              <>
+                {fields({
+                  estimate: "Revente estimée",
+                  sale: "Vente réelle",
+                  sold: "Date de vente",
+                })}
+                <Returns d={d} />
+                {!edit && !readonly && !sold(d) && !archived && !pending(d) && (
+                  <button className="primary" onClick={startSale}>
+                    Enregistrer une vente
+                  </button>
+                )}
+              </>,
+            )}
+          </>
+        )}
+        {tab === 3 && (
+          <PicturesPanel
+            pics={d.pictures}
+            readonly={readonly}
+            change={(pictures) => {
+              editing(true);
+              patch({ pictures });
             }}
-          >
-            <Trash2 />
-            Supprimer
-          </button>
-        </div>
-      )}
-      {edit && (
+            busy={busy}
+            setBusy={setBusy}
+          />
+        )}
+      </div>
+      {(edit || error) && !panel && (
         <div className="save">
           {error && <p role="alert">{error}</p>}
-          <button
-            disabled={busy}
-            className="primary"
-            onClick={() => persist(d)}
-          >
-            {busy ? "Traitement…" : "Enregistrer"}
-          </button>
+          {edit && (
+            <div className="line">
+              <button disabled={busy} onClick={() => leave(true)}>
+                Annuler
+              </button>
+              <button
+                disabled={busy}
+                className="primary"
+                onClick={() => persist(d)}
+              >
+                {busy ? "Traitement…" : "Enregistrer"}
+              </button>
+            </div>
+          )}
         </div>
       )}
-      {!edit && error && <p role="alert">{error}</p>}
-    </div>
+      {panel && (
+        <dialog
+          className="context"
+          key={panel}
+          ref={(el) => {
+            if (el && !el.open) el.showModal();
+          }}
+          onCancel={(e) => {
+            e.preventDefault();
+            closePanel();
+          }}
+          aria-label="Actions de la fiche"
+        >
+          {panel === "menu" ? (
+            <>
+              <button onClick={() => begin()}>
+                <Pencil />
+                Modifier l’appareil
+              </button>
+              <button disabled={archived} onClick={() => popup("status")}>
+                <Circle />
+                Changer le statut
+              </button>
+              <button
+                onClick={() => {
+                  popup(null);
+                  persist(
+                    archived
+                      ? { ...d, previous: null, status: d.previous! }
+                      : { ...d, previous: d.status, status: "Archivé" },
+                  );
+                }}
+              >
+                {archived ? (
+                  <>
+                    <ArchiveRestore />
+                    Restaurer
+                  </>
+                ) : (
+                  <>
+                    <Archive />
+                    Archiver
+                  </>
+                )}
+              </button>
+              <button
+                className="loss"
+                onClick={() => {
+                  if (
+                    confirm(
+                      "Supprimer définitivement cette fiche et toutes ses photos ?",
+                    )
+                  ) {
+                    popup(null);
+                    persist(null);
+                  }
+                }}
+              >
+                <Trash2 />
+                Supprimer l’appareil
+              </button>
+            </>
+          ) : panel === "status" ? (
+            <>
+              <h2>Changer le statut</h2>
+              {statuses.slice(0, -1).map((s) => (
+                <button key={s} onClick={() => changeStatus(s)}>
+                  {s}
+                  {s === d.status && <Check size={18} />}
+                </button>
+              ))}
+            </>
+          ) : (
+            <>
+              <h2>Enregistrer une vente</h2>
+              <Field
+                name="sale"
+                edit
+                label="Prix de vente"
+                value={sale}
+                change={(v) => setSale(v as number | null)}
+              />
+              <Field
+                name="sold"
+                edit
+                label="Date de vente"
+                value={date}
+                change={(v) => setDate(v as string | null)}
+              />
+              {error && <p role="alert">{error}</p>}
+              <button
+                disabled={busy}
+                className="primary"
+                onClick={() => {
+                  if (sale === null || !date) {
+                    fail("Renseignez le montant et la date de vente.");
+                    return;
+                  }
+                  persist({ ...d, status: "Vendu", sale, sold: date });
+                }}
+              >
+                Confirmer la vente
+              </button>
+            </>
+          )}
+          <button className="cancel" onClick={closePanel}>
+            Annuler
+          </button>
+        </dialog>
+      )}
+    </main>
   );
 }

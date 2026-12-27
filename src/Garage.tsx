@@ -18,6 +18,7 @@ import {
   finance,
   money,
   sold,
+  pending,
 } from "./model";
 export function Thumb({ d }: { d: Device }) {
   const pic = d.pictures.find((p) => p.main);
@@ -37,6 +38,21 @@ export function Thumb({ d }: { d: Device }) {
               : Plug;
   return <em>{pic ? <img src={pic.thumb} alt={d.type} /> : <Icon />}</em>;
 }
+export function Result({ value }: { value: number | null }) {
+  return (
+    <b className={!value ? "" : value > 0 ? "gain" : "loss"}>
+      {value === null ? "—" : (value > 0 ? "+" : "") + money(value)}
+    </b>
+  );
+}
+export function investment(d: Device) {
+  const f = finance(d);
+  return pending(d)
+    ? { label: "Achat envisagé", value: d.purchase }
+    : sold(d)
+      ? { label: "Coût total", value: f.cost }
+      : { label: "Capital engagé", value: f.capital };
+}
 export function Rows({
   list,
   open,
@@ -47,16 +63,21 @@ export function Rows({
   summary?: boolean;
 }) {
   return (
-    <section className="list records">
+    <section className={summary ? "list records" : "list records fleet"}>
       {list.length ? (
         list.map((d) => {
-          const f = finance(d);
+          const f = finance(d),
+            inv = investment(d);
           return (
             <button key={d.id} onClick={() => open(d)}>
               <Thumb d={d} />
               <div>
                 {d.type} {d.brand}
-                <small>{d.ref || d.model || "Référence non renseignée"}</small>
+                {(d.ref || d.model || summary) && (
+                  <small>
+                    {d.ref || d.model || "Référence non renseignée"}
+                  </small>
+                )}
               </div>
               <span>
                 {summary ? (
@@ -70,16 +91,25 @@ export function Rows({
                       {d.status}
                     </b>
                     <small>
-                      Engagé {money(f.capital)}
-                      {f.profit !== null &&
-                        " · " +
-                          (sold(d) ? "Réalisé " : "Estimé ") +
-                          money(f.profit)}
+                      {inv.label} ·{" "}
+                      {inv.value === null ? "—" : money(inv.value)}
                     </small>
+                    {!pending(d) && (sold(d) || f.potential !== null) && (
+                      <small>
+                        {sold(d) ? "Bénéfice" : "Potentiel"} ·{" "}
+                        <Result value={f.profit} />
+                      </small>
+                    )}
                   </>
                 )}
               </span>
-              <ChevronRight size={19} />
+              {summary ? (
+                <ChevronRight size={19} />
+              ) : (
+                <i className="round">
+                  <ChevronRight size={19} />
+                </i>
+              )}
             </button>
           );
         })
@@ -138,6 +168,7 @@ export function Garage({
             d.technical,
             d.serial,
             d.maker,
+            ...Object.values(d.identifiers ?? {}),
             d.id,
           ].join(" "),
         ).includes(normalize(query)),

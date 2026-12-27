@@ -50,7 +50,7 @@ try {
     [],
   );
   const tab = (i) => p.locator("nav button").nth(i).click();
-  for (const width of [1280, 768, 390, 320]) {
+  for (const width of [1280, 768, 402, 390, 375, 320]) {
     await p.setViewportSize({ width, height: 844 });
     await p.screenshot({ path: "/tmp/" + width + ".png" });
     for (const i of [1, 2, 3, 4, 0]) {
@@ -81,7 +81,7 @@ try {
 
   await tab(1);
   await p.locator(".records").getByText("Machine test").click();
-  await p.getByRole("button", { name: "Modifier" }).click();
+  await p.getByRole("button", { name: "Modifier", exact: true }).click();
   assert.equal(await p.locator("[name=type]").inputValue(), "Machine test");
   assert.deepEqual(errors, []);
   console.log("OK");

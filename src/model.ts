@@ -25,6 +25,7 @@ export const kinds = [
   "Panne",
   "Intervention",
   "Après réparation",
+  "Complémentaire",
 ] as const;
 const jpeg = z
   .string()
@@ -38,6 +39,9 @@ export const schema = z.strictObject({
   technical: optional,
   serial: optional,
   maker: optional,
+  identifiers: z
+    .strictObject({ enr: optional, fd: optional, pnc: optional })
+    .optional(),
   year: z.number().int().min(1800).max(2200).nullable().default(null),
   original: cents,
   acquired: date,
@@ -72,6 +76,7 @@ export const schema = z.strictObject({
         name: text,
         ref: optional,
         supplier: optional,
+        price: cents.optional(),
         state: z.enum(["Nécessaire", "Commandée", "Reçue"]),
       }),
     )
@@ -88,6 +93,7 @@ export const schema = z.strictObject({
     .array(
       z.strictObject({
         category: text,
+        title: optional.optional(),
         amount: amount,
         date,
         forecast: z.boolean(),
