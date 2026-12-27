@@ -5,14 +5,45 @@ const browser = await chromium.launchPersistentContext("", {
 });
 try {
   const p = await browser.newPage();
-  p.setDefaultTimeout(4500);
+  p.setDefaultTimeout(15000);
   const errors = [];
   p.on("pageerror", (e) => errors.push(String(e)));
   p.on("console", (m) => {
     if (m.type() === "error") errors.push(m.text());
   });
-  await p.goto("http://127.0.0.1:4173");
-  await p.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  const base = new URL(
+    "/App-Workshop/",
+    process.env.WORKSHOP_ORIGIN || "http://127.0.0.1:4173",
+  );
+  p.on("response", (r) => {
+    if (r.status() >= 400) errors.push(r.url());
+  });
+  assert.equal((await p.goto(base.href)).status(), 200);
+  await p.waitForFunction(
+    async () =>
+      (await navigator.serviceWorker.getRegistration())?.active?.state ===
+      "activated",
+  );
+  assert.equal(
+    await p.evaluate(async () => (await navigator.serviceWorker.ready).scope),
+    base.href,
+  );
+  const manifest = await p.evaluate(async () =>
+    (await fetch(document.querySelector("link[rel=manifest]").href)).json(),
+  );
+  for (const key of ["scope", "id", "start_url"])
+    assert.equal(manifest[key], base.pathname);
+  assert.equal(manifest.display, "standalone");
+  const assets = await p.evaluate(() =>
+    Array.from(
+      document.querySelectorAll("link[href],script[src]"),
+      (el) => el.href || el.src,
+    ),
+  );
+  assert(assets.includes(base.href + "180.png"));
+  for (const icon of manifest.icons) assets.push(new URL(icon.src, base).href);
+  for (const url of assets) assert(url.startsWith(base.href), url);
+
   const client = await p.context().newCDPSession(p);
   assert.deepEqual(
     (await client.send("Page.getInstallabilityErrors")).installabilityErrors,
@@ -44,7 +75,10 @@ try {
   await p.getByText("Enregistrer").click();
   await p.getByText("Machine test").waitFor();
   await p.context().setOffline(true);
-  await p.reload();
+  assert((await p.reload()).fromServiceWorker());
+  for (const url of assets)
+    assert(await p.evaluate(async (u) => (await fetch(u)).ok, url), url);
+
   await tab(1);
   await p.getByText("Machine test").click();
   assert.equal(await p.locator("[name=type]").inputValue(), "Machine test");

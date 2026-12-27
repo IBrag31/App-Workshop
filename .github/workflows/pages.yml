@@ -24,7 +24,12 @@ jobs:
           package-manager-cache: false
       - run: npm ci
       - run: npm run build
-      - uses: actions/upload-pages-artifact@v3
+      - name: Vérifier la PWA hors connexion
+        run: |
+          npm run preview -- --host 127.0.0.1 --strictPort &
+          curl --retry 8 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:4173/App-Workshop/ -o /dev/null
+          CHROMIUM="$(command -v google-chrome)" node check.mjs
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
 
@@ -39,4 +44,4 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
