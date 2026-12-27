@@ -1,6 +1,6 @@
 # Mission 01 · Rapport
 
-Création indépendante de Workshop 0.1.0 dans App-Workshop. Dépôt distant configuré pour IBrag31/App-Workshop. GitHub a renvoyé 404 lors du clonage et de la consultation par API. Aucun envoi distant ni changement dans Balance.
+Workshop 0.1.0 intègre le commit initial du dépôt public IBrag31/App-Workshop. Aucun changement dans Balance.
 
 ## Livraison
 

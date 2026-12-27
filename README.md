@@ -1,4 +1,4 @@
-# Workshop 0.1.0
+# App-Workshop 0.1.0
 
 PWA en français pour la réparation et la revente d’électroménager. React, TypeScript, Vite et IndexedDB. Aucun service distant requis.
 
