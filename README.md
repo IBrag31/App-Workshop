@@ -1,4 +1,4 @@
-# App-Workshop 0.2.0
+# App-Workshop 0.2.1
 
 PWA en français pour la réparation et la revente d’électroménager. React, TypeScript, Vite et IndexedDB. Aucun service distant requis.
 
@@ -19,7 +19,7 @@ Le tri Date utilise la date d’acquisition, à défaut la création locale. Les
 ## Sauvegarde et import privés
 
 1. Dans l’atelier réel, choisir **Plus → Sauvegardes → Exporter en JSON**. Conserver une copie datée hors de l’application. Ce fichier non chiffré contient les fiches et les photos. Ne jamais le placer dans le dépôt ni dans public.
-2. Choisir un fichier dans la même rubrique. Déplier les lignes pour vérifier les montants, les statuts et les doublons. Fermer pour annuler. Seul **Confirmer l’import** écrit les données, dans une transaction unique.
+2. Choisir un fichier dans la même rubrique ou coller le texte CSV ou JSON et toucher **Prévisualiser**. Déplier les lignes pour vérifier les montants, les statuts et les doublons. Fermer pour annuler. Seul **Confirmer l’import** écrit les données, dans une transaction unique.
 3. Le JSON de sauvegarde Workshop v1 utilise les centimes. La restauration ajoute les identifiants absents et ne remplace jamais une fiche existante. Pour récupérer une version divergente, conserver les deux exports et comparer dans un autre profil vide.
 4. Les imports simples acceptent un CSV UTF-8 avec en-têtes, un tableau JSON d’objets ou la première feuille XLSX. Utiliser des dates AAAA-MM-JJ, des références au format texte et des prix en euros avec point ou virgule, sans symbole. Laisser les valeurs inconnues vides. Fournir type et status (libellé exact du Garage, hors Archivé). Un id stable est recommandé. La détection compare aussi série et marque ou, à défaut, type, marque, référence, date d’acquisition, achat et vente. Deux appareils strictement semblables peuvent être signalés comme doublons. Les distinguer par numéro de série.
 

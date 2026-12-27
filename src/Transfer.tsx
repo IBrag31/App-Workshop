@@ -196,6 +196,7 @@ export function Transfer({
     [message, notify] = useState(""),
     [busy, wait] = useState(false);
   const [restore, restoring] = useState(false);
+  const [paste, setPaste] = useState("");
   const fresh = rows.filter((r) => !r.skip).map((r) => r.d);
   const b = balance(fresh);
   async function prepare(file: File) {
@@ -268,11 +269,42 @@ export function Transfer({
           accept=".csv,.json,.xlsx"
           onChange={(e) => {
             const file = e.target.files?.[0];
-            if (file) prepare(file);
+            if (file) {
+              setPaste("");
+              prepare(file);
+            }
             e.target.value = "";
           }}
         />
       </label>
+      <label className="paste">
+        Coller des données CSV ou JSON
+        <textarea
+          disabled={busy}
+          rows={4}
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
+          placeholder="Collez ici le texte complet"
+          value={paste}
+          onChange={(e) => {
+            setPaste(e.target.value);
+            set([]);
+            notify("");
+          }}
+        />
+      </label>
+      <button
+        className="primary"
+        disabled={busy || !paste.trim()}
+        onClick={() => {
+          const text = paste.trim();
+          const json = text.startsWith("[") || text.startsWith("{");
+          prepare(new File([text], json ? "import.json" : "import.csv"));
+        }}
+      >
+        Prévisualiser
+      </button>
       <p role="status">{message}</p>
       {rows.map(({ d, skip }, i) => (
         <details key={i}>
@@ -346,7 +378,7 @@ export function StorageInfo() {
         width="90"
         alt="Workshop"
       />
-      <small>Version 0.2.0</small>
+      <small>Version 0.2.1</small>
       <p>{info}</p>
     </footer>
   );

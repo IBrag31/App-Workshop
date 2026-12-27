@@ -242,7 +242,7 @@ function App() {
               <button className="primary" onClick={() => switchMode(!isDemo)}>
                 {isDemo ? "Ouvrir mon atelier" : "Afficher la démonstration"}
               </button>
-              <p>Workshop · 0.2.0</p>
+              <p>Workshop · 0.2.1</p>
             </>
           ) : modal === add || modal === "Fiche appareil" ? (
             <Sheet original={selected} readonly={isDemo} commit={commit} />

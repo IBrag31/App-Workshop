@@ -129,7 +129,9 @@ try {
       "id;type;status;purchase;sale;partsCost\nunitA;Exemple;Vendu;5;12;1,30\nunitB;Projet;Acquisition envisagée;20;;",
     ),
   };
-  await file(csv);
+  await loc(".paste textarea").fill(csv.buffer.toString());
+  await button("Prévisualiser");
+  await loc("summary").first().waitFor();
   await button("Confirmer l’import");
   await loc(".records button").nth(2).waitFor();
   await backup();
