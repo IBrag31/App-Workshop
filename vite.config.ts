@@ -1,10 +1,15 @@
 import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
+const base = "/App-Workshop/";
 export default defineConfig({
-  base: "./",
+  base,
   plugins: [
     VitePWA({
+      scope: base,
       manifest: {
+        id: base,
+        start_url: base,
+        scope: base,
         name: "Workshop",
         short_name: "Workshop",
         lang: "fr",
@@ -17,7 +22,10 @@ export default defineConfig({
           type: "image/png",
         })),
       },
-      workbox: { globPatterns: ["**/*.{html,js,css,png,svg,webmanifest}"] },
+      workbox: {
+        cacheId: "workshop",
+        globPatterns: ["**/*.{html,js,css,png,svg}"],
+      },
     }),
   ],
 });
