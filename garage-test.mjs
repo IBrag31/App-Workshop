@@ -1,0 +1,165 @@
+import { chromium } from "playwright-core";
+import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+const profile = await mkdtemp(tmpdir() + "/workshop-");
+const launch = () =>
+  chromium.launchPersistentContext(profile, {
+    executablePath: process.env.CHROMIUM || "/usr/bin/chromium",
+    viewport: { width: 390, height: 844 },
+  });
+let ctx = await launch(),
+  p = await ctx.newPage();
+const base = new URL(
+  "/App-Workshop/",
+  process.env.WORKSHOP_ORIGIN || "http://127.0.0.1:4173",
+).href;
+const errors = [];
+async function start() {
+  p.setDefaultTimeout(15000);
+  p.on("pageerror", (e) => errors.push(String(e)));
+  p.on("console", (m) => {
+    if (m.type() === "error") errors.push(m.text());
+  });
+  p.on("dialog", (d) => d.accept());
+  await p.goto(base);
+  await p.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+}
+const loc = (s) => p.locator(s),
+  button = (name) => p.getByRole("button", { name, exact: true }).click(),
+  tab = (i) => loc("nav button").nth(i).click(),
+  field = (k, v) => loc("dialog [name=" + k + "]").fill(v),
+  first = () => loc(".records button").first().click(),
+  close = () => button("Fermer");
+async function backup() {
+  await tab(4);
+  await button("Sauvegardes");
+}
+async function file(data) {
+  await loc(".upload input").setInputFiles(data);
+  await loc("summary").first().waitFor();
+}
+try {
+  await start();
+  await loc(".badge").click();
+  await button("Ouvrir mon atelier");
+  await tab(1);
+  await loc("header .primary").click();
+  await field("type", "Four test");
+  await field("brand", "Essai");
+  await loc("[name=status]").selectOption("En réparation");
+  await button("Finances");
+  await field("purchase", "12,34");
+  await field("estimate", "40");
+  await button("Ajouter une dépense");
+  await field("amount", "3,66");
+  await button("Réparation");
+  await button("Ajouter une intervention");
+  await field("description", "Essai technique");
+  await button("Photos");
+  await loc(".uploads input").last().setInputFiles("public/512.png");
+  await loc(".photo img").waitFor();
+  await button("Enregistrer");
+  await loc(".records img").waitFor();
+  await loc("input[type=search]").fill("introuvable");
+  assert.equal(await loc(".records button").count(), 0);
+  await loc("input[type=search]").fill("essai");
+  await loc("[aria-label=Marque]").selectOption("Essai");
+  await loc(".filters button").filter({ hasText: "En réparation" }).click();
+  await first();
+  await button("Modifier");
+  await field("ref", "REF-TEST");
+  await button("Enregistrer");
+  await loc(".records").getByText("REF-TEST").waitFor();
+  await first();
+  await button("Archiver");
+  await first();
+  await button("Restaurer");
+  await first();
+  assert((await loc(".sheet").innerText()).includes("Archivé"));
+  await close();
+  await backup();
+  const dl = p.waitForEvent("download");
+  await button("Exporter en JSON");
+  const path = await (await dl).path();
+  await close();
+  await tab(1);
+  await first();
+  await button("Modifier");
+  await button("Photos");
+  await button("Supprimer la photo");
+  await button("Enregistrer");
+  await loc(".wide").waitFor({ state: "hidden" });
+  assert.equal(await loc(".records img").count(), 0);
+  await first();
+  await button("Supprimer");
+  await loc(".records p").waitFor();
+  await backup();
+  await file({
+    name: "restore.json",
+    mimeType: "application/json",
+    buffer: await (await import("node:fs/promises")).readFile(path),
+  });
+  await button("Confirmer l’import");
+  await loc(".records img").waitFor();
+  await ctx.close();
+  ctx = await launch();
+  p = await ctx.newPage();
+  await start();
+  await tab(1);
+  await loc(".records img").waitFor();
+  assert.match(
+    (await loc(".records").innerText()).replace(/\s/g, ""),
+    /16,00€.*24,00€/s,
+  );
+  await tab(0);
+  await button("Paramètres");
+  await button("Afficher la démonstration");
+  await tab(1);
+  assert(!(await loc(".records").innerText()).includes("REF-TEST"));
+  await loc(".badge").click();
+  await button("Ouvrir mon atelier");
+  await loc(".records img").waitFor();
+  console.log("Garage, photos, modes et restauration OK");
+  await backup();
+  const csv = {
+    name: "sample.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      "id;type;status;purchase;sale;partsCost\nunitA;Exemple;Vendu;5;12;1,30\nunitB;Projet;Acquisition envisagée;20;;",
+    ),
+  };
+  await file(csv);
+  await button("Confirmer l’import");
+  await loc(".records button").nth(2).waitFor();
+  await backup();
+  await file(csv);
+  assert(await p.getByText("Confirmer l’import").isDisabled());
+  await close();
+  await tab(0);
+  assert.equal((await loc("strong").innerText()).replace(/\s/g, ""), "0,00€");
+  await button("Historique global");
+  assert.equal((await loc("strong").innerText()).replace(/\s/g, ""), "5,70€");
+  await backup();
+  await loc(".upload input").setInputFiles({
+    name: "invalid.json",
+    mimeType: "application/json",
+    buffer: Buffer.from('{"version":99,"devices":[]}'),
+  });
+  await p.getByText(/Sauvegarde invalide/).waitFor();
+  assert.equal(await loc("summary").count(), 0);
+  console.log("CSV, doublons et sauvegarde invalide OK");
+  assert.deepEqual(errors, []);
+} catch (e) {
+  console.error(
+    errors,
+    await loc("dialog[open]")
+      .first()
+      .innerText({ timeout: 300 })
+      .catch(() => ""),
+  );
+  throw e;
+} finally {
+  await ctx.close();
+  await rm(profile, { recursive: true, force: true });
+}

@@ -1,0 +1,443 @@
+header {
+  margin-bottom: 18px;
+}
+main > header.line + div.line {
+  margin-top: 15px;
+}
+button:disabled {
+  opacity: 0.63;
+  cursor: default;
+}
+.tone {
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-block;
+  background: var(--btn);
+  border-radius: 16px;
+  padding: 4px 9px;
+}
+.t0,
+.t3,
+.t4 {
+  color: var(--gold);
+}
+.t6,
+.t8 {
+  color: var(--white);
+}
+.t9 {
+  opacity: 0.8;
+}
+.sort,
+.period,
+.uploads label,
+.upload,
+.tabs,
+.tools,
+.stats {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sort {
+  margin-bottom: 16px;
+}
+.sort select,
+.sort button,
+.period button {
+  min-width: 0;
+  font-size: 14px;
+  padding: 11px;
+  background: var(--btn);
+  border-radius: 16px;
+}
+.sort select {
+  flex: 1;
+}
+.filters {
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+  scrollbar-color: var(--btn) transparent;
+  margin-bottom: 8px;
+  padding: 14px 0;
+}
+.filters button {
+  scroll-snap-align: center;
+}
+.period {
+  margin-bottom: 12px;
+}
+.period button {
+  padding: 9px 16px;
+  font-size: 13px;
+  color: var(--ice);
+}
+.period [aria-pressed="true"],
+.tabs.tabs button[aria-pressed="true"] em {
+  background: var(--gold);
+  color: var(--bg);
+}
+.stats {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 14px;
+}
+.stats > div {
+  flex: 1 0 29%;
+}
+.stats b {
+  font-size: 17px;
+}
+small {
+  display: block;
+  color: var(--ice);
+  margin-bottom: 4px;
+}
+.stats small {
+  font-size: 13px;
+}
+.datePicker,
+.upload,
+.uploads label {
+  position: relative;
+  overflow: hidden;
+}
+.datePicker input,
+.upload input,
+.uploads input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.datePicker input::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.upload,
+.uploads label {
+  min-height: 44px;
+  background: var(--btn);
+  border-radius: 16px;
+  padding: 12px;
+  cursor: pointer;
+  justify-content: center;
+  flex: 1;
+}
+.upload:focus-within,
+.uploads label:focus-within,
+.datePicker:focus-within {
+  outline: 2px solid var(--gold);
+}
+details {
+  margin-top: 12px;
+  color: var(--ice);
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+summary {
+  cursor: pointer;
+}
+details button {
+  width: 100%;
+  padding: 10px 0;
+}
+.simulation label {
+  display: grid;
+  grid-template-columns: 1fr 86px 28px;
+  padding: 6px 0;
+  min-height: 50px;
+}
+.simulation input {
+  padding: 9px;
+  width: 86px;
+}
+footer {
+  text-align: center;
+  margin: 25px auto;
+  font-size: 13px;
+}
+footer img {
+  border-radius: 22px;
+  margin-bottom: 6px;
+}
+dialog {
+  max-height: 88dvh;
+  overscroll-behavior: contain;
+}
+dialog.wide {
+  width: min(95%, 680px);
+  padding-top: 0;
+  scroll-padding: 85px 0;
+}
+.wide > .line {
+  position: sticky;
+  top: 0;
+  background: var(--card);
+  z-index: 2;
+  padding: 14px 0;
+}
+.sheet {
+  overflow-wrap: anywhere;
+}
+.sheet .name {
+  flex: 1;
+}
+.name b {
+  display: block;
+  font-size: 19px;
+  margin-bottom: 6px;
+}
+.sheet > .line > em {
+  width: 68px;
+  height: 68px;
+  border-radius: 20px;
+}
+.sheet > .line > em svg {
+  width: 32px;
+  height: 32px;
+}
+em img,
+.photo img {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+.tabs {
+  display: grid;
+  margin: 18px 0;
+  gap: 4px;
+}
+.tabs button {
+  flex-direction: column;
+  font-size: 13px;
+  gap: 6px;
+}
+.tabs.tabs button em {
+  background: var(--btn);
+  color: var(--ice);
+  height: 44px;
+  width: 44px;
+}
+.details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 16px 0;
+}
+.figures {
+  font-size: 19px;
+  font-weight: 600;
+  color: var(--gold);
+}
+.figures small,
+.datum small {
+  font-size: 13px;
+  font-weight: 400;
+}
+.datum {
+  font-size: 15px;
+  border-bottom: 1px solid var(--btn);
+  padding-bottom: 10px;
+  white-space: pre-wrap;
+}
+.sheet label {
+  font-size: 14px;
+  display: flex;
+  gap: 6px;
+  flex-direction: column;
+  justify-content: end;
+  min-width: 0;
+}
+.sheet .tick {
+  align-items: center;
+  flex-direction: row;
+  justify-content: start;
+  min-height: 44px;
+}
+.tick input {
+  width: 20px !important;
+  accent-color: var(--gold);
+}
+.sheet input,
+.sheet select {
+  min-width: 0;
+  width: 100%;
+  padding: 12px;
+  height: 46px;
+  font-size: 16px;
+}
+.sheet select {
+  margin: 6px 0;
+}
+.sheet .uploads label {
+  flex-direction: row;
+  justify-content: center;
+}
+.sheet p {
+  font-size: 14px;
+  line-height: 1.5;
+}
+.group,
+.tools {
+  margin-top: 20px;
+  padding: 12px;
+  background: var(--bg);
+  border-radius: 18px;
+}
+.group h3 {
+  margin: 4px 0 12px;
+}
+.group .link,
+.tools button,
+.photo button {
+  min-height: 44px;
+  font-size: 14px;
+}
+.group article + article {
+  border-top: 1px solid var(--btn);
+}
+.save {
+  position: sticky;
+  bottom: -1px;
+  padding: 10px 0;
+  background: var(--card);
+}
+.save p {
+  color: var(--gold);
+}
+.photo button:first-child {
+  margin-right: auto;
+  overflow-wrap: anywhere;
+}
+.photo img {
+  height: 60px;
+  width: 60px;
+  border-radius: 14px;
+}
+.photo {
+  margin-top: 12px;
+}
+.photo [aria-pressed="true"] {
+  color: var(--gold);
+}
+.zoom {
+  width: 96%;
+  padding: 12px;
+}
+.zoom img {
+  width: 100%;
+  margin-top: 12px;
+}
+.finance strong {
+  overflow-wrap: anywhere;
+  font-size: clamp(28px, 3.4vw, 44px);
+}
+@media (max-width: 700px) {
+  .stats > div {
+    flex-basis: 40%;
+  }
+  .stats b {
+    font-size: 15px;
+  }
+  .stats small {
+    font-size: 12px;
+  }
+  .finance {
+    gap: 16px;
+  }
+  .finance strong {
+    font-size: clamp(21px, 6vw, 32px);
+  }
+  .finance .totals b {
+    font-size: 12px;
+  }
+  .finance .totals div {
+    gap: 4px;
+  }
+  .totals svg {
+    display: none;
+  }
+  .wide {
+    padding: 0 15px 12px;
+  }
+  .sheet .tabs button {
+    font-size: 12px;
+  }
+  .details:not(.figures):has(label) {
+    grid-template-columns: 1fr;
+  }
+  .figures {
+    font-size: 16px;
+  }
+  .sort select {
+    font-size: 13px;
+    padding: 10px 5px;
+  }
+  .sort {
+    gap: 5px;
+  }
+  .sort button {
+    padding: 10px;
+    gap: 2px;
+  }
+  .records span small {
+    line-height: 1.5;
+  }
+  .sheet > .line > em {
+    width: 48px;
+    height: 48px;
+  }
+  .tools {
+    padding: 6px;
+  }
+  .tools button {
+    font-size: 13px;
+    gap: 5px;
+  }
+  .sheet .uploads label {
+    font-size: 12px;
+    padding: 8px;
+  }
+}
+.sheet textarea {
+  font: inherit;
+  font-size: 16px;
+  resize: vertical;
+  min-width: 0;
+  background: var(--btn);
+  border: none;
+  color: var(--white);
+  border-radius: 14px;
+  padding: 12px;
+}
+.sheet .details label:has(textarea) {
+  grid-column: 1/-1;
+}
+input,
+select {
+  font-size: 16px;
+}
+.sheet .tick input {
+  padding: 0;
+}
+.sheet > .line {
+  align-items: center;
+}
+@media (max-width: 370px) {
+  .finance .totals div {
+    display: block;
+  }
+  .finance .totals {
+    gap: 4px;
+  }
+  .finance .totals span {
+    font-size: 11px;
+  }
+}

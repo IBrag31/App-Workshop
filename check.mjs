@@ -73,14 +73,15 @@ try {
   await p.locator("header .primary").click();
   await p.locator("[name=type]").fill("Machine test");
   await p.getByText("Enregistrer").click();
-  await p.getByText("Machine test").waitFor();
+  await p.locator(".records").getByText("Machine test").waitFor();
   await p.context().setOffline(true);
   assert((await p.reload()).fromServiceWorker());
   for (const url of assets)
     assert(await p.evaluate(async (u) => (await fetch(u)).ok, url), url);
 
   await tab(1);
-  await p.getByText("Machine test").click();
+  await p.locator(".records").getByText("Machine test").click();
+  await p.getByRole("button", { name: "Modifier" }).click();
   assert.equal(await p.locator("[name=type]").inputValue(), "Machine test");
   assert.deepEqual(errors, []);
   console.log("OK");

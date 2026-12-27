@@ -1,23 +1,6 @@
 import { openDB } from "idb";
-export const statuses = [
-  "Acquisition",
-  "Diagnostic",
-  "Attente de pièces",
-  "Réparation",
-  "Contrôle qualité",
-  "Prêt à vendre",
-  "En vente",
-  "Vendu",
-  "Archivé",
-] as const;
-export type Device = {
-  id: string;
-  type: string;
-  brand: string;
-  ref: string;
-  plan: string;
-  status: (typeof statuses)[number];
-};
+import { schema, statuses, type Device } from "./model";
+export { statuses, type Device };
 type Related = { id: string; deviceId: string };
 export type Intervention = Related & { description: string; date: string };
 export type Part = {
@@ -70,11 +53,43 @@ export const demo: Device[] = [
   ["Four", "Brandt", "BXP55"],
   ["Réfrigérateur", "LG", "GBB62"],
   ["Lave-linge", "Indesit", "BWE91"],
-].map(([type, brand, ref, plan = ""], i) => ({
-  id: String(i),
-  type,
-  brand,
-  ref,
-  plan,
-  status: statuses[[3, 3, 3, 1, 1, 2, 5, 5, 5, 5][i]],
-}));
+].map(([type, brand, ref, plan = ""], i) =>
+  schema.parse({
+    id: String(i),
+    type,
+    brand,
+    ref,
+    plan: plan || null,
+    status: statuses[[4, 4, 4, 2, 2, 3, 6, 6, 6, 6][i]],
+  }),
+);
+// Adaptation en lecture de la version 0.1.0, sans réécriture au démarrage.
+export function hydrate(raw: Record<string, any>): Device {
+  if (raw.revision !== undefined) return raw as Device;
+  const aliases: Record<string, string> = {
+    Acquisition: "Acquis",
+    "Attente de pièces": "En attente de pièces",
+    Réparation: "En réparation",
+  };
+  return schema.parse({
+    ...raw,
+    brand: raw.brand?.trim() || null,
+    ref: raw.ref?.trim() || null,
+    plan: raw.plan?.trim() || null,
+    status: aliases[raw.status] ?? raw.status,
+    previous: raw.status === "Archivé" ? "Acquis" : null,
+  });
+}
+export async function readDevices() {
+  return (await (await db).getAll("devices")).map(hydrate);
+}
+export async function save(next: Device | null, old?: Device) {
+  const tx = (await db).transaction("devices", "readwrite");
+  const id = old?.id ?? next!.id;
+  const current = await tx.store.get(id);
+  if (old ? !current || hydrate(current).revision !== old.revision : current)
+    throw Error("Fiche modifiée ailleurs. Rechargez Workshop.");
+  if (next) await tx.store.put({ ...next, revision: next.revision + 1 });
+  else await tx.store.delete(id);
+  await tx.done;
+}

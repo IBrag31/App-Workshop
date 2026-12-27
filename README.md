@@ -1,4 +1,4 @@
-# App-Workshop 0.1.0
+# App-Workshop 0.2.0
 
 PWA en français pour la réparation et la revente d’électroménager. React, TypeScript, Vite et IndexedDB. Aucun service distant requis.
 
@@ -10,23 +10,51 @@ Sur iPhone ou iPad, ouvrir l’URL HTTPS dans Safari, choisir Partager puis Sur 
 
 ## Premier usage
 
-Le badge Démo ouvre les paramètres. Choisir **Ouvrir mon atelier** pour commencer sans appareil. Enregistrer un appareil depuis la démonstration bascule aussi vers l’atelier réel. Les exemples sont en lecture seule et ne sont jamais copiés dans la base. Les fiches réelles sont modifiables depuis le Garage.
+[Ouvrir Workshop](https://ibrag31.github.io/App-Workshop/). Le badge Démo ouvre les paramètres. Choisir **Ouvrir mon atelier** pour afficher ses données locales. La démonstration est en lecture seule. La roue dentée permet de changer de mode sans effacer de données.
 
-Les données restent dans le stockage du navigateur ou de l’application installée. Elles peuvent disparaître si les données du site sont effacées. Pas de synchronisation ni d’export dans cette version.
+Dans Garage, le bouton + ouvre la création. Seul le type est obligatoire. Le statut initial proposé est Acquis. Choisir Acquisition envisagée pour un projet. Ouvrir une fiche, toucher le crayon, modifier les rubriques souhaitées puis enregistrer. L’étoile désigne la miniature. Une liste de contrôles est propre à chaque appareil. Les suggestions par type sont modifiables et ne constituent aucune certification.
+
+Le tri Date utilise la date d’acquisition, à défaut la création locale. Les imports sans date restent en fin de liste. L’archivage conserve les finances et le statut précédent. La suppression confirmée retire la fiche et ses photos.
+
+## Sauvegarde et import privés
+
+1. Dans l’atelier réel, choisir **Plus → Sauvegardes → Exporter en JSON**. Conserver une copie datée hors de l’application. Ce fichier non chiffré contient les fiches et les photos. Ne jamais le placer dans le dépôt ni dans public.
+2. Choisir un fichier dans la même rubrique. Déplier les lignes pour vérifier les montants, les statuts et les doublons. Fermer pour annuler. Seul **Confirmer l’import** écrit les données, dans une transaction unique.
+3. Le JSON de sauvegarde Workshop v1 utilise les centimes. La restauration ajoute les identifiants absents et ne remplace jamais une fiche existante. Pour récupérer une version divergente, conserver les deux exports et comparer dans un autre profil vide.
+4. Les imports simples acceptent un CSV UTF-8 avec en-têtes, un tableau JSON d’objets ou la première feuille XLSX. Utiliser des dates AAAA-MM-JJ, des références au format texte et des prix en euros avec point ou virgule, sans symbole. Laisser les valeurs inconnues vides. Fournir type et status (libellé exact du Garage, hors Archivé). Un id stable est recommandé. La détection compare aussi série et marque ou, à défaut, type, marque, référence, date d’acquisition, achat et vente. Deux appareils strictement semblables peuvent être signalés comme doublons. Les distinguer par numéro de série.
+
+Colonnes acceptées pour l’import simple, toutes facultatives sauf type et status.
+
+```text
+id;type;brand;model;ref;technical;serial;maker;source;condition;specs;notes;status;purchase;partsCost;category;sale;sold;estimate;acquired;symptoms;diagnosis;plan;codes;measures;repairNotes;minutes;original;year
+```
+
+purchase désigne le prix d’achat, partsCost une ligne de dépense définie par category, sale la recette réelle et estimate la revente prévue. acquired et sold sont les dates d’achat et de vente. L’import simple ne crée ni interventions ni dates historiques.
+
+## Lecture du bilan
+
+- Le bénéfice réalisé retranche des ventes chiffrées le coût réel des seuls appareils correspondants. Une vente sans montant n’est pas assimilée à zéro. Le ROI global divise le bénéfice par la somme des coûts des ventes. Un dénominateur nul donne un indicateur indisponible.
+- Les dépenses incluent achats et frais réels, même sur les appareils encore en stock. Le capital est le coût réel des appareils non vendus. Un projet n’engage rien. Après confirmation, les frais marqués prévisionnels restent à confirmer individuellement.
+- Le bénéfice potentiel retranche du prix prévu les coûts réels et prévus. Aucun salaire fictif ni coût absent n’est déduit. Le gain horaire utilise la durée totale saisie ou, à défaut, les minutes des interventions réalisées.
+- La vue mensuelle rattache le bénéfice à la date de vente et les dépenses à leur propre date. Le prix d’achat suit la date d’acquisition. Les opérations sans date sont visibles dans Historique global. Le capital et les compteurs d’activité sont actuels.
+
+## Stockage iOS
+
+IndexedDB reste local. Safari et l’application installée peuvent avoir des espaces distincts. Aucune synchronisation automatique entre appareils. Les limites de quota, le manque d’espace, la suppression des données ou de l’application et la navigation privée peuvent entraîner une perte. Exporter régulièrement, particulièrement avant de changer d’appareil ou de restaurer. Le quota affiché est une estimation pour toute l’origine. Les photos volumineuses augmentent la mémoire nécessaire à l’export.
 
 ## Maintenance
 
-- src/data.ts contient les modèles, statuts et magasins. Pour une migration, augmenter la version de la base workshop et ajouter une étape conditionnelle sur oldVersion dans upgrade en préservant les précédentes.
+- src/model.ts contient les règles et les modèles. src/data.ts gère IndexedDB. Pour une migration, augmenter la version de la base workshop et ajouter une étape conditionnelle sur oldVersion dans upgrade en préservant les précédentes.
 - src/main.tsx gère les onglets, les fiches et les préférences. Dashboard.tsx et Tools.tsx portent le résumé, le scanner et la simulation.
 - public/logo.svg sert de favicon. Exécuter `node icons.mjs` pour régénérer les PNG puis reconstruire.
-- Pendant la prévisualisation sur le port 4173, lancer `node check.mjs`. Définir CHROMIUM si le binaire est ailleurs que dans /usr/bin/chromium. Le test utilise un profil temporaire.
+- Pendant la prévisualisation sur le port 4173, lancer `node check.mjs`, `node garage-test.mjs` et `node finance-test.mjs`. Définir CHROMIUM si le binaire est ailleurs que dans /usr/bin/chromium. Le test utilise un profil temporaire.
 
 Voir [le rapport](RAPPORT.md) pour les limites de cette mission.
 
 ## Publication et mises à jour
 
 1. Dans Settings → Pages du dépôt App-Workshop, choisir GitHub Actions comme source. Cette opération initiale nécessite un administrateur. Le dépôt public utilise les runners Linux standard.
-2. Tester les changements avec Node 24, `npm ci`, `npm run build` et `npm run preview -- --host 127.0.0.1`. Ouvrir http://127.0.0.1:4173/App-Workshop/ et lancer `node check.mjs` dans un second terminal.
+2. Tester les changements avec Node 24, `npm ci`, `npm run build` et `npm run preview -- --host 127.0.0.1`. Ouvrir http://127.0.0.1:4173/App-Workshop/ et lancer `node check.mjs`, `node garage-test.mjs` et `node finance-test.mjs` dans un second terminal.
 3. Pousser sur main. Le workflow Workshop Pages compile, teste puis publie uniquement dist. Vérifier les étapes build et deploy dans Actions. Pour republier, choisir Run workflow sur main.
 4. Après le déploiement, vérifier le site avec `WORKSHOP_ORIGIN=https://ibrag31.github.io node check.mjs`. Le test utilise un profil temporaire distinct et vérifie aussi le mode hors connexion.
 5. Pour installer une mise à jour, enregistrer les saisies, ouvrir Workshop en ligne, laisser le téléchargement finir puis fermer toutes ses fenêtres et le rouvrir. Le nouveau Service Worker prend le relais quand les anciens clients sont fermés.

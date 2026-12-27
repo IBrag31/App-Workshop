@@ -24,11 +24,13 @@ jobs:
           package-manager-cache: false
       - run: npm ci
       - run: npm run build
+      - run: node finance-test.mjs
       - name: Vérifier la PWA hors connexion
         run: |
           npm run preview -- --host 127.0.0.1 --strictPort &
           curl --retry 8 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:4173/App-Workshop/ -o /dev/null
           CHROMIUM="$(command -v google-chrome)" node check.mjs
+          CHROMIUM="$(command -v google-chrome)" node garage-test.mjs
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
