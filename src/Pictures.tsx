@@ -198,7 +198,13 @@ export function PicturesPanel({
               <button
                 className="loss"
                 onClick={() => {
-                  if (confirm("Supprimer cette photo ?")) {
+                  if (
+                    confirm(
+                      current.scans?.length
+                        ? "Supprimer cette plaque et toutes ses lectures OCR ?"
+                        : "Supprimer cette photo ?",
+                    )
+                  ) {
                     const rest = pics.filter((_, i) => i !== zoom);
                     if (current.main) main(0, rest);
                     else change(rest);

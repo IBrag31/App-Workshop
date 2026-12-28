@@ -3,3 +3,5 @@ dist
 *.csv
 *.xlsx
 Workshop-*.json
+public/vision/
+src/vision/resources.json

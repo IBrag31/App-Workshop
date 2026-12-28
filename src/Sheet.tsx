@@ -30,6 +30,8 @@ import {
 } from "./model";
 import { duration, Investment, Returns, euros } from "./Investment";
 import { Thumb, Result, investment } from "./Garage";
+import { Scanner } from "./vision/Scanner";
+import { attach, type Attachment } from "./vision/scan";
 import { PicturesPanel } from "./Pictures";
 
 function controls(type: string) {
@@ -244,31 +246,33 @@ function Field({
   );
 }
 export function Sheet({
+  incoming,
   back,
   original,
   readonly,
   commit,
 }: {
   back: () => void;
+  incoming?: Attachment;
   original?: Device;
   readonly: boolean;
   commit: (d: Device | null) => Promise<void>;
 }) {
-  const [d, update] = useState<Device>(
-    () =>
-      original ?? {
-        ...schema.parse({
-          id: crypto.randomUUID(),
-          type: "Nouveau",
-          status: "Acquis",
-          created: new Date().toISOString(),
-          brand: null,
-          ref: null,
-        }),
-        type: "",
-      },
-  );
-  const [edit, editing] = useState(!original),
+  const [d, update] = useState<Device>(() => {
+    const base = original ?? {
+      ...schema.parse({
+        id: crypto.randomUUID(),
+        type: "Nouveau",
+        status: "Acquis",
+        created: new Date().toISOString(),
+        brand: null,
+        ref: null,
+      }),
+      type: "",
+    };
+    return incoming ? attach(base, incoming) : base;
+  });
+  const [edit, editing] = useState(!original || !!incoming),
     [tab, move] = useState(0),
     [busy, setBusy] = useState(false),
     [error, fail] = useState(""),
@@ -279,7 +283,8 @@ export function Sheet({
   const [sale, setSale] = useState<number | null>(null),
     [date, setDate] = useState<string | null>(null);
 
-  const [dirty, markDirty] = useState(false);
+  const [dirty, markDirty] = useState(!!incoming);
+  const [scanning, scan] = useState(false);
   useEffect(() => {
     if (!dirty && !(panel === "sale" && (sale !== null || date))) return;
     function warn(e: BeforeUnloadEvent) {
@@ -295,7 +300,7 @@ export function Sheet({
       (dirty && !confirm("Abandonner les modifications non enregistrées ?"))
     )
       return;
-    if (cancel && original) {
+    if (cancel && original && !incoming) {
       markDirty(false);
       update(original);
       editing(false);
@@ -666,6 +671,28 @@ export function Sheet({
     fail("");
     popup("sale");
   }
+  if (scanning)
+    return (
+      <main>
+        <Scanner
+          target={d}
+          back={() => {
+            scan(false);
+            window.scrollTo(0, 0);
+          }}
+          attach={(photo) => {
+            update(attach(d, photo));
+            markDirty(true);
+            editing(true);
+            scan(false);
+            window.scrollTo(0, 0);
+          }}
+        />
+      </main>
+    );
+  const readings = d.pictures.flatMap(
+    (p) => p.scans?.map((s) => ({ s, p })) ?? [],
+  );
   return (
     <main className="sheet">
       <header className="bar">
@@ -760,6 +787,44 @@ export function Sheet({
         ))}
       </div>
       <div className="panels" key={tab}>
+        {(tab === 0 || tab === 3) && !readonly && (
+          <section className="block scans">
+            <button
+              disabled={busy}
+              className="link"
+              onClick={() => {
+                scan(true);
+                window.scrollTo(0, 0);
+              }}
+            >
+              <ScanLine size={21} />
+              Scanner la plaque
+            </button>
+            {readings.length > 0 && (
+              <small>
+                Workshop Vision · {readings.length} lecture(s)
+                {dirty ? " · Modifications à enregistrer" : ""}
+              </small>
+            )}
+            {readings.map(({ s, p }) => (
+              <details key={s.id}>
+                <summary>
+                  <img src={p.thumb} alt="Plaque" />{" "}
+                  {new Date(s.at).toLocaleString("fr")} ·{" "}
+                  {s.confidence === null
+                    ? "—"
+                    : Math.round(s.confidence) + " %"}
+                </summary>
+                <p>Texte corrigé</p>
+                <pre>{s.corrected || "—"}</pre>
+                <p>Texte brut</p>
+                <pre>{s.raw || "—"}</pre>
+                <small>{s.engine}</small>
+              </details>
+            ))}
+          </section>
+        )}
+
         {tab === 0 && (
           <>
             {card(
@@ -783,10 +848,6 @@ export function Sheet({
                     ? "Autres identifiants"
                     : "Identifiants constructeur",
                 })}
-                <p className="placeholder">
-                  <ScanLine size={19} />
-                  Scanner la plaque · À venir
-                </p>
               </>,
             )}
             {card(

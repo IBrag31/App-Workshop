@@ -20,7 +20,9 @@ import {
 } from "lucide-react";
 import { db, demo, statuses, type Device } from "./data";
 import { Dashboard } from "./Dashboard";
-import { Simulation, Scanner } from "./Tools";
+import { Scanner } from "./vision/Scanner";
+import type { Attachment } from "./vision/scan";
+import { Simulation } from "./Tools";
 import { Garage, Rows } from "./Garage";
 import { Sheet } from "./Sheet";
 import { Transfer, StorageInfo } from "./Transfer";
@@ -49,6 +51,7 @@ function App() {
     [real, setReal] = useState<Device[]>([]),
     [isDemo, mode] = useState(true),
     [error, fail] = useState("");
+  const [incoming, stage] = useState<Attachment>();
   const devices = isDemo ? demo : real;
   function unavailable() {
     fail(
@@ -99,6 +102,7 @@ function App() {
     trigger.current = document.activeElement as HTMLElement;
   }
   function dismiss() {
+    stage(undefined);
     show("");
   }
   function create() {
@@ -107,11 +111,13 @@ function App() {
       return;
     }
     remember();
+    stage(undefined);
     select(undefined);
     show(add);
   }
   function open(d: Device) {
     remember();
+    stage(undefined);
     select(d);
     show("Fiche appareil");
   }
@@ -125,6 +131,12 @@ function App() {
   }
   async function commit(d: Device | null) {
     await save(d, selected);
+    if (incoming) {
+      stage(undefined);
+      returnY.current = 0;
+      await refresh();
+      return;
+    }
     if (!selected) {
       returnY.current = 0;
       await refresh();
@@ -139,8 +151,10 @@ function App() {
     <>
       <div hidden={sheet}>
         <main>
-          <header className="line">
-            <h1>{page ? tabs[page] : "Workshop"}</h1>
+          <header className={page === 2 ? "line visionHeader" : "line"}>
+            <h1>
+              {page === 2 ? "Workshop Vision" : page ? tabs[page] : "Workshop"}
+            </h1>
             {isDemo && (
               <button className="badge" onClick={() => show(settings)}>
                 Démo
@@ -183,7 +197,19 @@ function App() {
               open={open}
             />
           )}
-          {page === 2 && <Scanner manual={create} />}
+          {page === 2 && (
+            <Scanner
+              manual={create}
+              devices={devices}
+              activate={isDemo ? () => switchMode(false) : undefined}
+              attach={(photo, d) => {
+                remember();
+                select(d);
+                stage(photo);
+                show(d ? "Fiche appareil" : add);
+              }}
+            />
+          )}
           {page === 3 && <Simulation />}
           {page === 4 && (
             <section className="list">
@@ -240,6 +266,7 @@ function App() {
       </div>
       {sheet ? (
         <Sheet
+          incoming={incoming}
           original={selected}
           readonly={isDemo}
           commit={commit}
@@ -273,7 +300,7 @@ function App() {
                 <button className="primary" onClick={() => switchMode(!isDemo)}>
                   {isDemo ? "Ouvrir mon atelier" : "Afficher la démonstration"}
                 </button>
-                <p>Workshop · 0.2.2</p>
+                <p>Workshop · 0.3.1</p>
               </>
             ) : modal === menu[5] ? (
               <Transfer devices={real} done={refresh} />

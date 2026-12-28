@@ -24,6 +24,18 @@ export default defineConfig({
       },
       workbox: {
         cacheId: "workshop",
+        globIgnores: ["vision/**"],
+        clientsClaim: true,
+        runtimeCaching: [
+          {
+            urlPattern: ({ url, sameOrigin }) =>
+              sameOrigin &&
+              url.pathname.startsWith("/App-Workshop/vision/v7-1/") &&
+              !url.search,
+            handler: "CacheFirst",
+            options: { cacheName: "workshop-vision-v7-1" },
+          },
+        ],
         globPatterns: ["**/*.{html,js,css,png,svg}"],
       },
     }),

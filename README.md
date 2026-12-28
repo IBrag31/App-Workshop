@@ -1,4 +1,4 @@
-# App-Workshop 0.2.2
+# App-Workshop 0.3.1
 
 PWA en français pour la réparation et la revente d’électroménager. React, TypeScript, Vite et IndexedDB. Aucun service distant requis.
 
@@ -20,14 +20,14 @@ Le tri Date utilise la date d’acquisition, à défaut la création locale. Les
 
 Le bouton retour ramène à la recherche, aux filtres et à la position précédente du Garage. Un dossier dont le statut vient de changer peut ne plus correspondre au filtre actif. La barre principale disparaît dans la fiche. Les quatre rubriques restent accessibles pendant le défilement.
 
-- **Identité** regroupe les informations de l’appareil. Les anciens codes restent dans Identifiants constructeur ou Autres identifiants. Les champs E-Nr et FD apparaissent pour les marques concernées, PNC pour les familles compatibles. Le scanner est un emplacement réservé.
+- **Identité** regroupe les informations de l’appareil. Les anciens codes restent dans Identifiants constructeur ou Autres identifiants. Les champs E-Nr et FD apparaissent pour les marques concernées, PNC pour les familles compatibles. Scanner la plaque ouvre Workshop Vision depuis Identité ou Photos.
 - **Réparation** permet de saisir le diagnostic, les interventions datées, les pièces et les contrôles. Les suggestions commencent décochées. Le prix d’une pièce est indicatif. Comptabiliser l’achat une seule fois dans Finances, en vérifiant les dépenses déjà présentes.
 - **Finances** détaille les coûts réels et affiche les prévisions séparément. La catégorie combinée Pièces et livraison reste groupée si la ventilation est inconnue. Utiliser **Enregistrer une vente** sur un appareil acquis, saisir le montant et la date, puis confirmer. Pour corriger une vente passée, utiliser le crayon. Toute modification du montant ou de la date demande confirmation.
 - **Photos** propose la caméra et la photothèque. Ouvrir une image pour la reclasser, la choisir comme principale ou la retirer. Une même image peut apparaître dans sa catégorie et en couverture sans être stockée deux fois.
 
 Le crayon ouvre l’édition. Les ajouts, changements de photo et contrôles cochés sont à valider avec **Enregistrer**. **Annuler** permet d’abandonner le brouillon. En consultation, la pastille de statut agit directement sur le dossier. Le menu à trois points donne accès à l’archivage, à la restauration et à la suppression définitive avec confirmation.
 
-La mise à jour 0.2.2 réutilise la base et les dossiers existants sans import initial. Ne pas réimporter les données pour mettre à jour l’application. Les sauvegardes 0.2.1 restent lisibles. Les nouveaux champs facultatifs ne sont pas destinés à une restauration dans une ancienne version de Workshop.
+La mise à jour 0.3.1 réutilise la base et les dossiers existants sans import initial. Ne pas réimporter les données pour mettre à jour l’application. Les sauvegardes 0.2.1 restent lisibles. Les nouveaux champs facultatifs ne sont pas destinés à une restauration dans une ancienne version de Workshop.
 
 ## Sauvegarde et import privés
 
@@ -58,7 +58,7 @@ IndexedDB reste local. Safari et l’application installée peuvent avoir des es
 ## Maintenance
 
 - src/model.ts contient les règles et les modèles. src/data.ts gère IndexedDB. Pour une migration, augmenter la version de la base workshop et ajouter une étape conditionnelle sur oldVersion dans upgrade en préservant les précédentes.
-- src/main.tsx gère les onglets, les fiches et les préférences. Dashboard.tsx et Tools.tsx portent le résumé, le scanner et la simulation.
+- src/main.tsx gère les onglets, les fiches et les préférences. Dashboard.tsx et Tools.tsx portent le résumé et la simulation. src/vision contient le scanner.
 - public/logo.svg sert de favicon. Exécuter `node icons.mjs` pour régénérer les PNG puis reconstruire.
 - Pendant la prévisualisation sur le port 4173, lancer `node check.mjs`, `node garage-test.mjs` et `node finance-test.mjs`. Définir CHROMIUM si le binaire est ailleurs que dans /usr/bin/chromium. Le test utilise un profil temporaire.
 
@@ -75,3 +75,11 @@ Voir [le rapport](RAPPORT.md) pour les limites de cette mission.
 Conserver l’origine HTTPS, le chemin, l’identifiant du manifeste et la base IndexedDB workshop. Le cache Workbox contient les fichiers de l’application. Son renouvellement ne supprime pas les fiches. Ne jamais effacer les données du site ou désinstaller pour mettre à jour. Tester les migrations sur une copie avant publication. Le stockage est propre au profil et à l’origine, pas au sous-dossier. Les autres sites sur la même origine doivent être de confiance. Les données de localhost ne sont pas transférées.
 
 Sur iOS, installer avant de saisir les données réelles. Après la première ouverture en ligne depuis l’écran d’accueil, vérifier le lancement en mode avion et la réouverture d’une fiche de test dans la même installation.
+
+## Workshop Vision 0.3.1
+
+Dans la PWA ouverte en ligne, choisir Scanner puis Installer le moteur (9 Mo). Attendre « Prêt » avant de couper le réseau. Si le cache a été évincé, refaire cette opération. En cas d’indisponibilité, fermer toutes les fenêtres puis rouvrir en ligne sur HTTPS. Ne pas effacer les données du site.
+
+Activer la caméra ou importer une photo. Éviter les reflets. Ajuster le cadre et l’inclinaison puis valider. Vérifier chaque référence sur l’original, corriger le texte et choisir un dossier ou en créer un. Remplir l’identité manuellement. Appuyer sur Enregistrer dans la fiche avant de quitter. Une lecture non associée reste temporaire. Supprimer la photo associée supprime ses lectures. Les originaux et leurs éventuelles métadonnées font partie des sauvegardes JSON non chiffrées. Conserver ces fichiers en lieu sûr.
+
+Voir [le rapport Vision](RAPPORT-VISION.md) pour les tests, les licences et les limites.

@@ -1,0 +1,315 @@
+.vision {
+  max-width: 740px;
+  margin: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+.vision section {
+  min-width: 0;
+  padding: clamp(15px, 4vw, 25px);
+}
+.vision h2 {
+  font-size: 21px;
+}
+.vision p,
+.vision small {
+  line-height: 1.45;
+  font-size: 14px;
+}
+.vision .private {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+}
+.vision .line b {
+  font-size: 16px;
+}
+.vision .line span {
+  color: var(--gold);
+  font-size: 14px;
+}
+.vision .line small {
+  margin: 0;
+}
+.vision button,
+.vision .upload {
+  min-height: 46px;
+  color: var(--ice);
+  font-weight: 550;
+  gap: 9px;
+}
+.vision section > button,
+.vision .upload {
+  border-radius: 16px;
+  width: 100%;
+  padding: 12px;
+  background: var(--btn);
+  margin-top: 12px;
+}
+.vision button.primary {
+  background: var(--gold);
+  color: var(--bg);
+}
+.vision button.link {
+  background: none;
+  color: var(--gold);
+}
+.vision .camera .link {
+  margin: 6px auto -6px;
+}
+.lens {
+  display: grid;
+  place-items: center;
+  min-height: 205px;
+  background: var(--bg);
+  border-radius: 20px;
+  position: relative;
+  overflow: hidden;
+}
+.lens.active {
+  min-height: 0;
+}
+.lens video {
+  width: 100%;
+  max-height: 58dvh;
+  object-fit: contain;
+}
+.lens .guide {
+  position: absolute;
+  inset: 23% 7%;
+  border-radius: 12px;
+  border: 2px solid var(--gold);
+  box-shadow: 0 0 0 100vh #102d374d;
+  pointer-events: none;
+}
+.vision .activate {
+  flex-direction: column;
+  padding: 22px;
+}
+.activate em {
+  width: 64px;
+  height: 64px;
+  background: var(--ice);
+  color: var(--bg);
+}
+.closeCamera {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+.shutterRow {
+  position: relative;
+  display: grid;
+  place-items: center;
+  margin: 15px auto;
+}
+.shutterRow .round {
+  position: absolute;
+  right: 8%;
+}
+.shutterRow [aria-pressed="true"] {
+  color: var(--gold);
+}
+.shutter {
+  background: var(--ice);
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  border: 4px solid var(--card);
+  outline: 2px solid var(--ice);
+}
+.vision label:not(.upload) {
+  display: block;
+  font-size: 14px;
+  margin: 14px 0;
+}
+.vision input[type="range"],
+.vision select,
+.vision textarea {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  accent-color: var(--gold);
+  font: inherit;
+  font-size: 16px;
+}
+.vision select {
+  margin-top: 6px;
+}
+.vision input[type="range"] {
+  padding: 0;
+  min-height: 36px;
+  background: none;
+}
+.vision .upload input {
+  height: 100%;
+  width: 100%;
+}
+.vision [role="alert"] {
+  color: var(--loss);
+}
+.vision .engine p {
+  margin: 8px 0;
+}
+.vision .engine small {
+  font-size: 13px;
+  margin: 12px 0 0;
+}
+.vision .mini,
+.scans img {
+  width: 55px;
+  height: 42px;
+  border-radius: 8px;
+  object-fit: cover;
+  vertical-align: middle;
+}
+.vision .cropStage {
+  margin: 16px auto;
+  display: flex;
+  justify-content: center;
+  background: var(--bg);
+  border-radius: 16px;
+  padding: 18px;
+}
+.cropArea {
+  position: relative;
+  touch-action: none;
+  user-select: none;
+  max-width: 100%;
+}
+.cropArea canvas {
+  display: block;
+  max-width: 100%;
+  max-height: 49dvh;
+  width: auto;
+  height: auto;
+}
+.selection {
+  position: absolute;
+  border: 2px solid var(--gold);
+  cursor: move;
+}
+.selection > div {
+  position: absolute;
+  outline: 1px solid var(--gold);
+  box-shadow: 0 0 0 100vmax #102d3780;
+  clip-path: inset(-50vmax);
+}
+.cropArea {
+  overflow: visible;
+}
+.cropStage {
+  overflow: hidden;
+  isolation: isolate;
+}
+.selection i {
+  width: 40px;
+  height: 40px;
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+}
+.selection i:after {
+  content: "";
+  height: 15px;
+  width: 15px;
+  background: var(--gold);
+  border: 2px solid var(--bg);
+  border-radius: 50%;
+  pointer-events: none;
+}
+.lt,
+.lb {
+  left: -20px;
+}
+.rt,
+.rb {
+  right: -20px;
+}
+.lt,
+.rt {
+  top: -20px;
+}
+.lb,
+.rb {
+  bottom: -20px;
+}
+.vision progress {
+  width: 100%;
+  margin: 22px 0 12px;
+  accent-color: var(--gold);
+}
+.vision .reading > img {
+  width: 100%;
+  display: block;
+  max-height: 40dvh;
+  object-fit: contain;
+  margin: 16px auto;
+  border-radius: 14px;
+  background: var(--bg);
+}
+.vision pre,
+.scans pre,
+.reading textarea {
+  font:
+    15px/1.5 ui-monospace,
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 14px;
+  background: var(--bg);
+  border-radius: 12px;
+  color: var(--white);
+  border: 0;
+}
+.vision .reading textarea {
+  margin-top: 8px;
+  resize: vertical;
+  font:
+    16px/1.5 ui-monospace,
+    monospace;
+  background: var(--btn);
+}
+.vision .reading h3 {
+  margin-bottom: 6px;
+  font-size: 17px;
+}
+.vision .reading summary {
+  color: var(--gold);
+}
+.scans .link {
+  width: 100%;
+}
+@media (max-width: 540px) {
+  .visionHeader h1 {
+    font-size: clamp(18px, 5vw, 25px);
+  }
+  .visionHeader {
+    gap: 4px;
+  }
+  .visionHeader .badge {
+    padding: 0 7px;
+    font-size: 12px;
+  }
+  .visionHeader span {
+    display: none;
+  }
+  .visionHeader h1 {
+    margin-right: auto;
+  }
+  .vision .private {
+    font-size: 12px;
+  }
+  .vision .line b {
+    font-size: 15px;
+  }
+  .vision button {
+    font-size: 15px;
+  }
+}

@@ -1,3 +1,4 @@
+import { scanSchema } from "./vision/scan.ts";
 import { z } from "zod";
 export const statuses = [
   "Acquisition envisagée",
@@ -104,7 +105,12 @@ export const schema = z.strictObject({
     .array(
       z.strictObject({
         kind: z.enum(kinds),
-        src: jpeg,
+        src: z
+          .string()
+          .regex(
+            /^data:image\/(?:jpeg|png|webp|avif|heic|heif);base64,[A-Za-z0-9+/]+=*$/i,
+          ),
+        scans: z.array(scanSchema).optional(),
         thumb: jpeg,
         main: z.boolean(),
       }),
