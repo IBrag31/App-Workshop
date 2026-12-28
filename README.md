@@ -1,4 +1,4 @@
-# App-Workshop 0.3.1
+# App-Workshop 0.3.2
 
 PWA en français pour la réparation et la revente d’électroménager. React, TypeScript, Vite et IndexedDB. Aucun service distant requis.
 
@@ -27,7 +27,7 @@ Le bouton retour ramène à la recherche, aux filtres et à la position précéd
 
 Le crayon ouvre l’édition. Les ajouts, changements de photo et contrôles cochés sont à valider avec **Enregistrer**. **Annuler** permet d’abandonner le brouillon. En consultation, la pastille de statut agit directement sur le dossier. Le menu à trois points donne accès à l’archivage, à la restauration et à la suppression définitive avec confirmation.
 
-La mise à jour 0.3.1 réutilise la base et les dossiers existants sans import initial. Ne pas réimporter les données pour mettre à jour l’application. Les sauvegardes 0.2.1 restent lisibles. Les nouveaux champs facultatifs ne sont pas destinés à une restauration dans une ancienne version de Workshop.
+La mise à jour 0.3.2 réutilise la base et les dossiers existants sans import initial. Ne pas réimporter les données pour mettre à jour l’application. Les sauvegardes 0.2.1 restent lisibles. Les nouveaux champs facultatifs ne sont pas destinés à une restauration dans une ancienne version de Workshop.
 
 ## Sauvegarde et import privés
 
@@ -76,10 +76,18 @@ Conserver l’origine HTTPS, le chemin, l’identifiant du manifeste et la base 
 
 Sur iOS, installer avant de saisir les données réelles. Après la première ouverture en ligne depuis l’écran d’accueil, vérifier le lancement en mode avion et la réouverture d’une fiche de test dans la même installation.
 
-## Workshop Vision 0.3.1
+## Workshop Vision 0.3.2
 
 Dans la PWA ouverte en ligne, choisir Scanner puis Installer le moteur (9 Mo). Attendre « Prêt » avant de couper le réseau. Si le cache a été évincé, refaire cette opération. En cas d’indisponibilité, fermer toutes les fenêtres puis rouvrir en ligne sur HTTPS. Ne pas effacer les données du site.
 
 Activer la caméra ou importer une photo. Éviter les reflets. Ajuster le cadre et l’inclinaison puis valider. Vérifier chaque référence sur l’original, corriger le texte et choisir un dossier ou en créer un. Remplir l’identité manuellement. Appuyer sur Enregistrer dans la fiche avant de quitter. Une lecture non associée reste temporaire. Supprimer la photo associée supprime ses lectures. Les originaux et leurs éventuelles métadonnées font partie des sauvegardes JSON non chiffrées. Conserver ces fichiers en lieu sûr.
 
 Voir [le rapport Vision](RAPPORT-VISION.md) pour les tests, les licences et les limites.
+
+### Optimisation 0.3.2
+
+La caméra s’ouvre en plein écran. Le cadre champagne initialise la zone de lecture et la photo entière reste disponible. Déplacer les quatre coins sur la plaque, puis utiliser Voir le cadrage. Les pointillés indiquent le zoom. Réglages avancés permet une correction automatique de l’inclinaison sur demande ou un ajustement manuel. Vérifier les bords après rotation.
+
+Toucher la photo du résultat pour agrandir l’original. Si un caractère semble douteux, choisir Améliorer la lecture et comparer les variantes sous Passes OCR. La lecture numérique du suffixe est une hypothèse. Vérifier sur l’original avant de corriger. Une correction saisie reste prioritaire. Les variantes sont enregistrées avec le scan dans la fiche.
+
+Les modèles restent ceux de la version précédente. Une installation existante complète ne demande aucun téléchargement supplémentaire du moteur. Consulter [la comparaison 0.3.1 et 0.3.2](RAPPORT-032.md).

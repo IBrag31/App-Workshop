@@ -819,6 +819,18 @@ export function Sheet({
                 <pre>{s.corrected || "—"}</pre>
                 <p>Texte brut</p>
                 <pre>{s.raw || "—"}</pre>
+                {s.passes && (
+                  <details>
+                    <summary>Passes OCR</summary>
+                    {s.passes.map((v, i) => (
+                      <div key={i}>
+                        {v.label}
+                        {v.chosen ? " · retenue" : ""}
+                        <pre>{v.text || "—"}</pre>
+                      </div>
+                    ))}
+                  </details>
+                )}
                 <small>{s.engine}</small>
               </details>
             ))}

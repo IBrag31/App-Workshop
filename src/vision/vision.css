@@ -189,29 +189,29 @@
   width: auto;
   height: auto;
 }
-.selection {
-  position: absolute;
-  border: 2px solid var(--gold);
-  cursor: move;
-}
-.selection > div {
-  position: absolute;
-  outline: 1px solid var(--gold);
-  box-shadow: 0 0 0 100vmax #102d3780;
-  clip-path: inset(-50vmax);
-}
-.cropArea {
-  overflow: visible;
-}
 .cropStage {
   overflow: hidden;
   isolation: isolate;
 }
-.selection i {
-  width: 40px;
-  height: 40px;
+.selection,
+.selection svg {
   position: absolute;
-  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  cursor: move;
+}
+.selection polygon {
+  stroke: var(--gold);
+  stroke-width: 2;
+  fill: none;
+}
+.selection i {
+  width: 44px;
+  height: 44px;
+  position: absolute;
+  transform: translate(-50%, -50%);
   display: grid;
   place-items: center;
 }
@@ -224,28 +224,12 @@
   border-radius: 50%;
   pointer-events: none;
 }
-.lt,
-.lb {
-  left: -20px;
-}
-.rt,
-.rb {
-  right: -20px;
-}
-.lt,
-.rt {
-  top: -20px;
-}
-.lb,
-.rb {
-  bottom: -20px;
-}
 .vision progress {
   width: 100%;
   margin: 22px 0 12px;
   accent-color: var(--gold);
 }
-.vision .reading > img {
+.vision .reading .expand img {
   width: 100%;
   display: block;
   max-height: 40dvh;
@@ -312,4 +296,153 @@
   .vision button {
     font-size: 15px;
   }
+}
+body:has(.immersive) {
+  overflow: hidden;
+}
+body:has(.immersive) nav,
+body:has(.immersive) header,
+.vision:has(.immersive) > :not(.immersive),
+.immersive > h2,
+.immersive > p:not([role]) {
+  display: none;
+}
+.vision .immersive {
+  --top: calc(env(safe-area-inset-top) + 12px);
+  --bottom: calc(env(safe-area-inset-bottom) + 20px);
+  --side: max(18px, env(safe-area-inset-left), env(safe-area-inset-right));
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  height: 100dvh;
+  overflow: hidden;
+}
+.immersive .lens,
+.immersive video {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  max-height: none;
+  object-fit: cover;
+  border-radius: 0;
+}
+.immersive .guide {
+  inset: max(27%, calc(var(--top) + 56px)) 6%
+    max(30%, calc(var(--bottom) + 112px));
+}
+.immersive .closeCamera,
+.immersive .torch {
+  position: absolute;
+  top: var(--top);
+  left: var(--side);
+  right: auto;
+  background: var(--btn);
+  height: 48px;
+  width: 48px;
+}
+.immersive .torch {
+  left: auto;
+  right: var(--side);
+}
+.immersive .shutterRow {
+  position: static;
+  margin: 0;
+}
+.immersive .shutter {
+  position: absolute;
+  bottom: var(--bottom);
+  left: 50%;
+  transform: translateX(-50%);
+}
+.vision .immersive .upload,
+.vision .immersive .link {
+  position: absolute;
+  bottom: calc(var(--bottom) + 7px);
+  left: var(--side);
+  background: var(--btn);
+  border-radius: 50%;
+  width: 48px;
+  height: 48px;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+.vision .immersive .link {
+  left: auto;
+  right: var(--side);
+}
+.immersive [role="alert"] {
+  position: absolute;
+  top: 15%;
+  background: var(--bg);
+  padding: 6px;
+}
+.vision .immersive input[type="range"] {
+  position: absolute;
+  bottom: calc(var(--bottom) + 70px);
+  left: 25%;
+  width: 50%;
+  background-color: var(--bg);
+  border-radius: 24px;
+  padding: 0 12px;
+}
+.vision input[type="range"] {
+  appearance: none;
+  -webkit-appearance: none;
+  min-height: 44px;
+  background: linear-gradient(var(--ice), var(--ice)) center/100% 4px no-repeat;
+}
+.vision input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  background: var(--gold);
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--card);
+  border-radius: 50%;
+}
+.vision input[type="range"]::-moz-range-thumb {
+  background: var(--gold);
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--card);
+  border-radius: 50%;
+}
+.vision .reading .expand {
+  padding: 0;
+  background: var(--bg);
+  overflow: hidden;
+}
+.vision .reading .expand img {
+  margin: 0;
+  max-height: 28dvh;
+}
+.vision .reading details,
+.vision .warning {
+  color: var(--gold);
+}
+.vision summary {
+  padding: 12px 0;
+  cursor: pointer;
+}
+.vision .original {
+  padding: 12px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--card);
+  color: var(--ice);
+  width: min(96vw, 1100px);
+  margin: auto;
+}
+.vision .original > div:last-child {
+  overflow: auto;
+  max-height: 68dvh;
+}
+.vision .original::backdrop {
+  background: #102d37da;
 }

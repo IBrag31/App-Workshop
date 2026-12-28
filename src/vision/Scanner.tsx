@@ -14,7 +14,6 @@ import type { Device } from "../model";
 import { type Attachment, type Scan, scanSchema } from "./scan";
 import {
   Engine,
-  extract,
   install,
   installed,
   size,
@@ -24,6 +23,8 @@ import {
 import { CameraPanel } from "./Camera";
 import { Editor, initial } from "./Editor";
 import { decode, render, prepare, png, pause, full } from "./image";
+import { region } from "./geometry";
+import { readPlate, suspect } from "./adaptive";
 import "./vision.css";
 
 type Props = {
@@ -57,6 +58,9 @@ export function Scanner({
     [ratio, progress] = useState<number>();
   const [engine] = useState(() => new Engine());
   const active = useRef<AbortController | null>(null);
+  const large = useRef<HTMLDialogElement>(null);
+  const [detail, showDetail] = useState(false);
+  const [view, setView] = useState("");
   const editor = useRef<HTMLTextAreaElement>(null);
   const ready = state === "Prêt",
     busy = !!step;
@@ -132,19 +136,19 @@ export function Scanner({
     select("");
     check();
   }
-  async function receive(src: string) {
+  async function receive(src: string, crop = full) {
     fail("");
     try {
       const photo = await decode(src);
       if (!photo.naturalWidth) throw Error();
       image(photo);
-      change(initial);
+      change({ ...initial, crop });
       window.scrollTo(0, 0);
     } catch {
       fail("Impossible de décoder cette image. Importez un JPEG ou un PNG.");
     }
   }
-  async function analyse() {
+  async function analyse(deep = false) {
     if (!img || active.current) return;
     const task = new AbortController();
     active.current = task;
@@ -166,31 +170,26 @@ export function Scanner({
       stage("Préparation de l’image");
       window.scrollTo(0, 0);
       await pause();
-      const c = render(img, frame.angle, frame.crop, 2300, true, frame.zoom);
+      const c = region(img, frame);
       if (Math.min(c.width, c.height) < 24)
         throw Error("Zone trop petite. Élargissez le cadre.");
-      const binary = await prepare(c, signal);
-      const bytes = await png(c);
+      const thumb = document.createElement("canvas");
+      thumb.width = Math.min(1000, c.width);
+      thumb.height = Math.max(
+        1,
+        Math.round((c.height * thumb.width) / c.width),
+      );
+      thumb.getContext("2d")!.drawImage(c, 0, 0, thumb.width, thumb.height);
+      setView(thumb.toDataURL("image/jpeg", 0.94));
       signal.throwIfAborted();
       await engine.start(language, stage);
-      signal.throwIfAborted();
-      let page = await engine.recognize(bytes, stage);
-      let bw = false;
-      if (!page.text.trim() || page.confidence < 78) {
-        signal.throwIfAborted();
-        const variant = await binary();
-        signal.throwIfAborted();
-        const alt = await engine.recognize(variant, stage, true);
-        if (
-          alt.text.trim() &&
-          (!page.text.trim() ||
-            (alt.confidence > page.confidence &&
-              alt.text.trim().length >= page.text.trim().length * 0.7))
-        ) {
-          page = alt;
-          bw = true;
-        }
-      }
+      const { page, bw, passes } = await readPlate(
+        engine,
+        c,
+        signal,
+        stage,
+        deep ? result : undefined,
+      );
       stage("Finalisation");
       await pause();
       signal.throwIfAborted();
@@ -199,11 +198,15 @@ export function Scanner({
         version: 1,
         deviceId: target?.id ?? null,
         at: new Date().toISOString(),
-        engine: "Tesseract.js 7.0.0 · " + page.version,
+        engine: page.engine,
         language,
         raw: page.text,
-        corrected: page.text,
-        lines: extract(page),
+        corrected:
+          result && result.raw !== result.corrected
+            ? result.corrected
+            : page.text,
+        passes,
+        lines: page.lines,
         confidence: page.text.trim() ? page.confidence : null,
         state: page.text.trim() ? "complete" : "empty",
         durationMs: Math.round(performance.now() - started),
@@ -243,9 +246,14 @@ export function Scanner({
   const selected = devices.find((d) => d.id === choose);
   const uncertain = result?.lines.filter(
     (l) =>
-      l.confidence === null ||
-      l.confidence < 80 ||
-      l.characters.some((c) => c.confidence !== null && c.confidence < 65),
+      suspect(l) ||
+      result.passes?.some((p) => {
+        if (p.line !== l.text || !p.text.trim()) return false;
+        const source = p.label.startsWith("Hypothèse")
+          ? l.text.split("/")[1]?.trim().split(/\s/)[0]
+          : l.text;
+        return source?.replace(/\s/g, "") !== p.text.replace(/\s/g, "");
+      }),
   );
   return (
     <div className="vision">
@@ -286,7 +294,28 @@ export function Scanner({
       ) : result && img ? (
         <section className="reading">
           <h2>Résultat de lecture</h2>
-          <img src={img.src} alt="Plaque originale" />
+          <button
+            className="expand"
+            onClick={() => large.current?.showModal()}
+            aria-label="Agrandir la photographie"
+          >
+            <img src={view} alt="Zone analysée" />
+          </button>
+          <dialog className="original" ref={large}>
+            <div className="line">
+              <button onClick={() => showDetail(!detail)}>
+                {detail ? "Vue entière" : "Zoom ×2"}
+              </button>
+              <button onClick={() => large.current?.close()}>Fermer</button>
+            </div>
+            <div>
+              <img
+                style={{ width: detail ? "200%" : "100%", maxWidth: "none" }}
+                src={img.src}
+                alt="Plaque originale"
+              />
+            </div>
+          </dialog>
           <div className="line">
             <b>Confiance · {score(result.confidence)}</b>
             <small>{(result.durationMs / 1000).toFixed(2)} s</small>
@@ -296,26 +325,20 @@ export function Scanner({
               ? "Aucun texte détecté. Essayez une photo plus nette ou saisissez le texte."
               : "Vérifiez les références et leurs suffixes. Le score ne garantit pas leur exactitude."}
           </p>
-          <h3>Texte brut</h3>
-          <pre>{result.raw || "—"}</pre>
-          {!!uncertain?.length && (
-            <details>
-              <summary>Lignes à vérifier · {uncertain.length}</summary>
-              {uncertain.map((l, i) => (
-                <p key={i}>
-                  {l.text} · {score(l.confidence)}
-                </p>
-              ))}
-            </details>
+          {(!!uncertain?.length || (result.confidence ?? 0) < 80) && (
+            <p className="warning">
+              Lecture incertaine · Comparez les lettres et chiffres avec la
+              photo, notamment après une barre oblique.
+            </p>
           )}
           <label>
-            Texte corrigé
+            Texte reconnu · modifiable
             <textarea
               ref={editor}
               spellCheck={false}
               autoCorrect="off"
               autoCapitalize="off"
-              rows={6}
+              rows={5}
               value={result.corrected}
               onChange={(e) => {
                 setResult({ ...result, corrected: e.target.value });
@@ -338,6 +361,11 @@ export function Scanner({
             Copier le texte
           </button>
           <small role="status">{copied}</small>
+          <button onClick={() => analyse(true)}>
+            <ScanLine />
+            Améliorer la lecture
+          </button>
+          <small>Vos corrections sont conservées.</small>
           {activate ? (
             <button className="primary" onClick={activate}>
               Ouvrir mon atelier pour enregistrer
@@ -370,10 +398,48 @@ export function Scanner({
               </button>
             </>
           )}
-          <p>
-            Validez ensuite avec Enregistrer dans la fiche. Aucun champ
-            d’identité ne sera rempli automatiquement.
-          </p>
+          <p>Validez ensuite avec Enregistrer dans la fiche.</p>
+          <details>
+            <summary>Texte OCR brut</summary>
+            <pre>{result.raw || "—"}</pre>
+          </details>
+          {!!uncertain?.length && (
+            <details>
+              <summary>Lignes à vérifier · {uncertain.length}</summary>
+              <small>
+                Comparez O et 0, I, l et 1, S et 5, B et 8, Z et 2, ainsi que le
+                4 et les signes de ponctuation. Les propositions restent à
+                valider sur la photo.
+              </small>
+              {uncertain.map((l, i) => (
+                <p key={i}>
+                  {l.text} · {score(l.confidence)}
+                </p>
+              ))}
+            </details>
+          )}
+
+          <details>
+            <summary>Passes OCR · {result.passes?.length}</summary>
+            {result.passes?.map((pass, i) => (
+              <div key={i}>
+                <p>
+                  {pass.label} {pass.chosen ? "· retenue" : ""} ·{" "}
+                  {score(pass.confidence)} ·{" "}
+                  {pass.ms ? pass.ms + " ms" : "réutilisée"}
+                </p>
+                {pass.line && <small>Source · {pass.line}</small>}
+                <pre>{pass.text || "—"}</pre>
+              </div>
+            ))}
+          </details>
+          <details>
+            <summary>Informations techniques</summary>
+            <p>
+              {result.engine} · {result.language} · {result.transform.width} ×{" "}
+              {result.transform.height} px
+            </p>
+          </details>
           <button
             onClick={() => {
               if (
@@ -418,7 +484,7 @@ export function Scanner({
             </select>
           </label>
           {ready && (
-            <button className="primary" onClick={analyse}>
+            <button className="primary" onClick={() => analyse()}>
               <ScanLine />
               Valider et analyser
             </button>
@@ -430,7 +496,7 @@ export function Scanner({
         </section>
       ) : (
         <>
-          <CameraPanel manual={manual} receive={receive} />
+          <CameraPanel manual={manual ?? back} receive={receive} />
           {!!photos?.length && (
             <section>
               <h2>Plaques du dossier</h2>

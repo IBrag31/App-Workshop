@@ -300,7 +300,7 @@ function App() {
                 <button className="primary" onClick={() => switchMode(!isDemo)}>
                   {isDemo ? "Ouvrir mon atelier" : "Afficher la démonstration"}
                 </button>
-                <p>Workshop · 0.3.1</p>
+                <p>Workshop · 0.3.2</p>
               </>
             ) : modal === menu[5] ? (
               <Transfer devices={real} done={refresh} />

@@ -24,8 +24,24 @@ export const scanSchema = z.strictObject({
   state: z.enum(["complete", "empty"]),
   language: z.string(),
   durationMs: z.number().nonnegative(),
+  passes: z
+    .array(
+      z.strictObject({
+        label: z.string(),
+        text: z.string(),
+        confidence: z.number().nullable(),
+        ms: z.number(),
+        line: z.string().optional(),
+        chosen: z.boolean(),
+      }),
+    )
+    .optional(),
   lines: z.array(fragment.extend({ characters: z.array(fragment) })),
   transform: z.strictObject({
+    points: z
+      .array(z.strictObject({ x: coordinate, y: coordinate }))
+      .length(4)
+      .optional(),
     angle: z.number(),
     zoom: z.number().positive(),
     crop: z.strictObject({

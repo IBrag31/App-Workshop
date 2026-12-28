@@ -77,7 +77,7 @@ async function plate(sample, mode = "net") {
       g.fillStyle = "#111111";
       g.font = "bold 62px Arial";
       g.fillText(brand + "   /   TEST", 85, 112);
-      g.font = "56px Arial";
+      g.font = mode === "petit" ? "17px Arial" : "56px Arial";
       g.fillText(label + " : " + code, 85, 220);
       g.fillText("220-240 V    50 Hz    2.4 kW", 85, 325);
       g.font = "40px Arial";
@@ -88,6 +88,13 @@ async function plate(sample, mode = "net") {
         l.addColorStop(0.52, "#fffffffc");
         l.addColorStop(1, "#ffffff00");
         g.fillStyle = l;
+        g.fillRect(0, 0, c.width, c.height);
+      }
+      if (mode === "ombre") {
+        const shade = g.createLinearGradient(0, 0, 850, 0);
+        shade.addColorStop(0, "#000000f5");
+        shade.addColorStop(1, "#00000000");
+        g.fillStyle = shade;
         g.fillRect(0, 0, c.width, c.height);
       }
       return c.toDataURL();
@@ -106,7 +113,19 @@ async function plate(sample, mode = "net") {
 async function run(sample, mode, language) {
   await plate(sample, mode);
   if (language) await loc(".vision select").selectOption(language);
-  if (!process.env.BENCH) await shot("cadrage");
+  if (!process.env.BENCH) {
+    const handle = await loc(".selection i").first().boundingBox();
+    const other = await loc(".selection i").nth(1).getAttribute("style");
+    await p.mouse.move(handle.x + 22, handle.y + 22);
+    await p.mouse.down();
+    await p.mouse.move(handle.x + 28, handle.y + 24);
+    await p.mouse.up();
+    assert.equal(other, await loc(".selection i").nth(1).getAttribute("style"));
+    assert((await loc(".selection i").first().boundingBox()).x > handle.x + 3);
+    await shot("cadrage");
+    await click("Voir le cadrage");
+    await p.waitForTimeout(100);
+  }
   const t = Date.now();
   await click("Valider et analyser");
   await loc(".reading,.vision [role=alert]")
@@ -114,17 +133,41 @@ async function run(sample, mode, language) {
     .waitFor({ timeout: 95000 });
   if (await loc(".vision [role=alert]").count())
     throw Error(await loc(".vision [role=alert]").innerText());
-  const raw = await loc(".reading pre").innerText();
-  const exact = raw.includes(sample[1]);
-  console.log(
-    sample[0],
-    language || "mix",
-    mode,
-    exact,
-    Date.now() - t,
-    await loc(".reading b").first().innerText(),
-    raw.split("\n").slice(0, 2).join(" | "),
-  );
+  async function measure(kind) {
+    const raw = await loc(".reading textarea").inputValue();
+    const exact = raw.includes(sample[1]);
+    let row = Array(raw.length + 1).fill(0);
+    for (const ch of sample[1]) {
+      const next = [row[0] + 1];
+      for (let j = 1; j <= raw.length; j++)
+        next.push(
+          Math.min(
+            row[j] + 1,
+            next[j - 1] + 1,
+            row[j - 1] + Number(raw[j - 1] !== ch),
+          ),
+        );
+      row = next;
+    }
+    console.log("distance", Math.min(...row), sample[1].length);
+    console.log(
+      sample[0],
+      kind,
+      mode,
+      exact,
+      Date.now() - t,
+      await loc(".reading b").first().innerText(),
+      raw.split("\n").slice(0, 2).join(" | "),
+    );
+    return exact;
+  }
+  const exact = await measure("standard");
+  if (process.env.DEEP) {
+    await click("Améliorer la lecture");
+    await p.getByText(/^Passes OCR · [3-9]/).waitFor({ timeout: 95000 });
+    console.log("Supplément", await loc(".reading .line small").innerText());
+    await measure("approfondie");
+  }
   return exact;
 }
 try {
@@ -153,15 +196,13 @@ try {
     ? [
         ...samples.map((s) => [s, "net"]),
         ...["flou", "incliné", "reflet"].map((m) => [samples[0], m]),
-        ...[0, 1, 2, 7].map((i) => [
-          samples[i],
-          "net",
-          ["deu", "fra", "eng", "deu"][[0, 1, 2, 7].indexOf(i)],
-        ]),
+        ...["petit", "ombre", "flou", "incliné"].map((m) => [samples[1], m]),
       ]
     : [[samples[0], "net"]];
   if (process.env.BENCH) {
-    for (const args of cases) {
+    for (const args of process.env.DEEP
+      ? cases.filter(([sample]) => sample === samples[1])
+      : cases) {
       await run(...args);
       await click("Reprendre une photo");
     }
@@ -179,16 +220,98 @@ try {
     await p.waitForFunction(
       () => document.querySelector("video")?.videoWidth > 0,
     );
+    await loc(".immersive").waitFor();
+    for (const [width, height] of [
+      [320, 568],
+      [844, 390],
+      [768, 1024],
+      [1280, 720],
+      [390, 844],
+    ]) {
+      await p.setViewportSize({ width, height });
+      const b = await loc(".shutter").boundingBox();
+      assert(
+        Math.abs(b.x + b.width / 2 - width / 2) < 1 &&
+          b.y > 0 &&
+          b.y + b.height <= height,
+      );
+      assert(!(await loc("nav").isVisible()));
+    }
+    if (process.env.SHOTS)
+      await p.screenshot({ path: process.env.SHOTS + "/capture.png" });
+    const expected = await p.evaluate(() => {
+      const v = document.querySelector("video"),
+        r = document.querySelector(".guide").getBoundingClientRect();
+      window.testTrack = v.srcObject.getVideoTracks()[0];
+      const scale = Math.max(
+        innerWidth / v.videoWidth,
+        innerHeight / v.videoHeight,
+      );
+      return [r.left, r.top, r.right, r.bottom].map(
+        (n, i) =>
+          50 +
+          (100 * (n - (i % 2 ? innerHeight : innerWidth) / 2)) /
+            scale /
+            (i % 2 ? v.videoHeight : v.videoWidth),
+      );
+    });
     await click("Capturer");
     await loc("canvas").waitFor();
+    assert.equal(await p.evaluate(() => window.testTrack.readyState), "ended");
+    const points = () =>
+      loc(".selection i").evaluateAll((nodes) =>
+        nodes.flatMap((n) => [
+          parseFloat(n.style.left),
+          parseFloat(n.style.top),
+        ]),
+      );
+    const got = await points();
+    [...got.slice(0, 2), ...got.slice(4, 6)].forEach((v, i) =>
+      assert(Math.abs(v - expected[i]) < 0.001),
+    );
     await click("Rotation droite");
     await loc("input[type=range]").first().press("ArrowRight");
     await click("Voir le cadrage");
     await click("Valider et analyser");
     await click("Annuler");
     await click("Reprendre une photo");
+    await plate(samples[1], "incliné");
+    await p.getByText("Réglages avancés").click();
+    await click("Redresser automatiquement");
+    const correction = Number(
+      await loc(".vision details input[type=range]").first().inputValue(),
+    );
+    console.log("Correction sur +6°", correction);
+    assert(Math.abs(correction + 6) <= 1);
+    await click("Réinitialiser le cadrage");
+    assert.equal(
+      await loc(".vision details input[type=range]").first().inputValue(),
+      "0",
+    );
+    await click("Reprendre une photo");
     assert(await run(samples[0], "net"));
     await shot("resultat");
+    await click("Agrandir la photographie");
+    await click("Zoom ×2");
+    await click("Fermer");
+    await loc(".reading textarea").fill("Correction test");
+    const begin = Date.now();
+    await click("Améliorer la lecture");
+    await p.getByText(/^Passes OCR · [4-9]/).waitFor({ timeout: 95000 });
+    console.log(
+      "approfondie",
+      Date.now() - begin,
+      await loc(".reading b").first().innerText(),
+    );
+    assert.equal(
+      await loc(".reading textarea").inputValue(),
+      "Correction test",
+    );
+    await p
+      .getByText(/^Passes OCR/)
+      .first()
+      .click();
+    await shot("passes");
     await loc(".reading textarea").fill("Correction test");
     await click("Créer un dossier");
     await loc(".sheet [name=type]").fill("Four test");
@@ -206,7 +329,7 @@ try {
     await p.reload();
     await loc("nav button").nth(1).click();
     await first();
-    assert.equal(await loc(".scans details").count(), 2);
+    assert.equal(await loc(".scans > details").count(), 2);
     assert((await loc(".scans").textContent()).includes("Correction test"));
     await click("Retour");
     const backup = async () => {
@@ -223,6 +346,9 @@ try {
     assert.equal(record.ref, "REF-TEST");
     assert.equal(record.pictures.length, 1);
     const scan = record.pictures[0].scans[0];
+    assert.equal(scan.transform.points.length, 4);
+    assert(scan.passes.length >= 4);
+    console.log(scan.passes.map((v) => [v.label, v.ms, v.line ? v.text : ""]));
     assert(scan.lines[0].characters.length);
     assert.equal(scan.deviceId, record.id);
     await click("Fermer");
@@ -239,7 +365,7 @@ try {
     });
     await click("Confirmer l’import");
     await first();
-    assert.equal(await loc(".scans details").count(), 2);
+    assert.equal(await loc(".scans > details").count(), 2);
     await click("Retour");
     await p.evaluate(() => caches.delete("workshop-vision-v7-1"));
     await loc("nav button").nth(2).click();

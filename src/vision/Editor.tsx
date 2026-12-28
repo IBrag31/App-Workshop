@@ -1,7 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { RotateCw, RotateCcw, Undo2 } from "lucide-react";
-import { full, render, type Crop } from "./image";
-export type Frame = { crop: Crop; angle: number; zoom: number };
+import { full, render } from "./image";
+import {
+  zoomOutline,
+  estimateTilt,
+  type Frame,
+  corners,
+  valid,
+  region,
+  type Point,
+} from "./geometry";
 export const initial: Frame = { crop: full, angle: 0, zoom: 1 };
 export function Editor({
   img,
@@ -13,58 +21,51 @@ export function Editor({
   change: (f: Frame) => void;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const [hint, suggest] = useState("");
   const [preview, set] = useState(false);
   const { crop, angle, zoom } = frame;
+  const pts = frame.points ?? corners(crop);
   const drag = useRef<{
     x: number;
     y: number;
-    crop: Crop;
+    points: Point[];
     corner: string;
   } | null>(null);
   useEffect(() => {
     const id = requestAnimationFrame(() => {
-      const c = render(
-        img,
-        angle,
-        preview ? crop : full,
-        1000,
-        false,
-        preview ? zoom : 1,
-      );
+      const c = preview
+        ? region(img, frame, true)
+        : render(img, angle, full, 1000);
       const out = ref.current!;
       out.width = c.width;
       out.height = c.height;
       out.getContext("2d")!.drawImage(c, 0, 0);
     });
     return () => cancelAnimationFrame(id);
-  }, [img, angle, crop, zoom, preview]);
-  const width = crop.right - crop.left,
-    height = crop.bottom - crop.top;
+  }, [img, angle, preview, preview ? frame : null]);
   function move(e: React.PointerEvent<HTMLDivElement>) {
     const start = drag.current;
     if (!start) return;
     const bounds = e.currentTarget.getBoundingClientRect();
     const dx = ((e.clientX - start.x) * 100) / bounds.width,
       dy = ((e.clientY - start.y) * 100) / bounds.height;
-    const c = { ...start.crop },
-      k = start.corner;
-    if (!k) {
-      c.left = Math.max(0, Math.min(100 - width, c.left + dx));
-      c.right = c.left + width;
-      c.top = Math.max(0, Math.min(100 - height, c.top + dy));
-      c.bottom = c.top + height;
-    } else {
-      if (k.includes("l"))
-        c.left = Math.max(0, Math.min(c.right - 10, c.left + dx));
-      else c.right = Math.min(100, Math.max(c.left + 10, c.right + dx));
-      if (k.includes("t"))
-        c.top = Math.max(0, Math.min(c.bottom - 10, c.top + dy));
-      else c.bottom = Math.min(100, Math.max(c.top + 10, c.bottom + dy));
-    }
-    change({ ...frame, crop: c });
+    const clamp = (n: number, min = 0, max = 100) =>
+      Math.min(max, Math.max(min, n));
+    const xs = start.points.map((p) => p.x),
+      ys = start.points.map((p) => p.y);
+    const mx = clamp(dx, -Math.min(...xs), 100 - Math.max(...xs)),
+      my = clamp(dy, -Math.min(...ys), 100 - Math.max(...ys));
+    const points = start.points.map(({ x, y }, i) =>
+      start.corner === ""
+        ? { x: x + mx, y: y + my }
+        : i === Number(start.corner)
+          ? { x: clamp(x + dx), y: clamp(y + dy) }
+          : { x, y },
+    );
+    if (valid(points)) change({ ...frame, points });
   }
   function rotate(n: number) {
-    change({ ...frame, angle: (angle + n) % 360, crop: full, zoom: 1 });
+    change({ angle: (angle + n) % 360, crop: full, zoom: 1 });
   }
   const fine = angle - Math.round(angle / 90) * 90;
   return (
@@ -78,7 +79,7 @@ export function Editor({
             drag.current = {
               x: e.clientX,
               y: e.clientY,
-              crop,
+              points: pts,
               corner: (e.target as HTMLElement).dataset.corner || "",
             };
           }}
@@ -87,19 +88,27 @@ export function Editor({
         >
           <canvas ref={ref} aria-label="Photographie à recadrer" />
           {!preview && (
-            <div
-              className="selection"
-              style={{
-                left: crop.left + "%",
-                top: crop.top + "%",
-                width: width + "%",
-                height: height + "%",
-              }}
-            >
-              {["lt", "rt", "lb", "rb"].map((k) => (
-                <i key={k} className={k} data-corner={k} />
+            <div className="selection">
+              <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+                <polygon
+                  vectorEffect="non-scaling-stroke"
+                  points={pts.map((p) => p.x + "," + p.y).join(" ")}
+                />
+                {zoom > 1 && (
+                  <polygon
+                    vectorEffect="non-scaling-stroke"
+                    strokeDasharray="5 4"
+                    points={zoomOutline(pts, zoom)}
+                  />
+                )}
+              </svg>
+              {pts.map((p, i) => (
+                <i
+                  key={i}
+                  style={{ left: p.x + "%", top: p.y + "%" }}
+                  data-corner={i}
+                />
               ))}
-              <div style={{ inset: (1 - 1 / zoom) * 50 + "%" }} />
             </div>
           )}
         </div>
@@ -127,6 +136,7 @@ export function Editor({
           aria-label="Réinitialiser le cadrage"
           onClick={() => {
             change(initial);
+            suggest("");
             set(false);
           }}
         >
@@ -149,35 +159,61 @@ export function Editor({
           onChange={(e) => change({ ...frame, zoom: +e.target.value })}
         />
       </label>
-      <label>
-        Inclinaison · {fine.toFixed(1)}°
-        <input
-          type="range"
-          min="-15"
-          max="15"
-          step=".5"
-          value={fine}
-          onChange={(e) =>
-            change({ ...frame, angle: angle - fine + Number(e.target.value) })
-          }
-        />
-      </label>
       <details>
-        <summary>Réglage précis des bords</summary>
-        {(["left", "top", "right", "bottom"] as const).map((edge, i) => (
-          <label key={edge}>
-            {["Gauche", "Haut", "Droite", "Bas"][i]}
-            <input
-              type="range"
-              min={[0, 0, crop.left + 10, crop.top + 10][i]}
-              max={[crop.right - 10, crop.bottom - 10, 100, 100][i]}
-              value={crop[edge]}
-              onChange={(e) =>
-                change({ ...frame, crop: { ...crop, [edge]: +e.target.value } })
-              }
-            />
-          </label>
-        ))}
+        <summary>Réglages avancés</summary>
+        <button
+          type="button"
+          className="link"
+          onClick={() => {
+            const delta = estimateTilt(img, angle);
+            if (!delta) {
+              suggest("Aucune inclinaison nette détectée.");
+              return;
+            }
+            const value = Math.max(-15, Math.min(15, fine - delta));
+            change({ ...frame, angle: angle - fine + value });
+            suggest(
+              "Inclinaison ajustée. Vérifiez les coins avant validation.",
+            );
+          }}
+        >
+          Redresser automatiquement
+        </button>
+        <small role="status">{hint}</small>
+        <label>
+          Inclinaison · {fine.toFixed(1)}°
+          <input
+            type="range"
+            min="-15"
+            max="15"
+            step=".5"
+            value={fine}
+            onChange={(e) =>
+              change({ ...frame, angle: angle - fine + Number(e.target.value) })
+            }
+          />
+        </label>
+        {pts.map((p, i) =>
+          (["x", "y"] as const).map((axis) => (
+            <label key={i + axis}>
+              {["Haut gauche", "Haut droit", "Bas droit", "Bas gauche"][i]} ·{" "}
+              {axis}
+              <input
+                type="range"
+                min="0"
+                max="100"
+                step=".1"
+                value={p[axis]}
+                onChange={(e) => {
+                  const points = pts.map((v, j) =>
+                    j === i ? { ...v, [axis]: +e.target.value } : v,
+                  );
+                  if (valid(points)) change({ ...frame, points });
+                }}
+              />
+            </label>
+          )),
+        )}
       </details>
     </>
   );

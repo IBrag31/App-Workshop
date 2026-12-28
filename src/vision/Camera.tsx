@@ -7,11 +7,21 @@ import {
   Keyboard,
   X,
 } from "lucide-react";
-import { source } from "./image";
-type Props = { receive: (src: string) => void; manual?: () => void };
+import { type Crop, source } from "./image";
+type Props = {
+  receive: (src: string, crop?: Crop) => void;
+  manual?: () => void;
+};
 export function CameraPanel({ receive, manual }: Props) {
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
+  const guide = useRef<HTMLDivElement>(null);
+  const [zoom, setZoom] = useState<{
+    min: number;
+    max: number;
+    step: number;
+    value: number;
+  }>();
   const ticket = useRef(0);
   const [live, setLive] = useState(false),
     [busy, wait] = useState(false),
@@ -24,6 +34,7 @@ export function CameraPanel({ receive, manual }: Props) {
     if (video.current) video.current.srcObject = null;
     setLive(false);
     light(null);
+    setZoom(undefined);
     wait(false);
   }
   useEffect(() => {
@@ -64,8 +75,16 @@ export function CameraPanel({ receive, manual }: Props) {
       };
       const caps = track.getCapabilities?.() as MediaTrackCapabilities & {
         torch?: boolean;
+        zoom?: { min: number; max: number; step: number };
         focusMode?: string[];
       };
+      if (caps?.zoom && caps.zoom.max > caps.zoom.min)
+        setZoom({
+          ...caps.zoom,
+          step: caps.zoom.step || 0.1,
+          value:
+            (track.getSettings() as { zoom?: number }).zoom ?? caps.zoom.min,
+        });
       if (caps?.torch) light(false);
       if (caps?.focusMode?.includes("continuous"))
         await track
@@ -92,11 +111,9 @@ export function CameraPanel({ receive, manual }: Props) {
   }
   async function toggle() {
     try {
-      await stream.current
-        ?.getVideoTracks()[0]
-        .applyConstraints({
-          advanced: [{ torch: !torch } as MediaTrackConstraintSet],
-        });
+      await stream.current?.getVideoTracks()[0].applyConstraints({
+        advanced: [{ torch: !torch } as MediaTrackConstraintSet],
+      });
       light(!torch);
     } catch {
       light(null);
@@ -115,8 +132,24 @@ export function CameraPanel({ receive, manual }: Props) {
       canvas.height = v.videoHeight;
       canvas.getContext("2d")!.drawImage(v, 0, 0);
       const src = canvas.toDataURL("image/jpeg", 0.98);
+      // Inverse du object-fit: cover centré, dans le repère du flux original.
+      const box = v.getBoundingClientRect(),
+        r = guide.current!.getBoundingClientRect();
+      const scale = Math.max(
+        box.width / v.videoWidth,
+        box.height / v.videoHeight,
+      );
+      const x = (n: number) =>
+        50 + (100 * (n - box.left - box.width / 2)) / (scale * canvas.width);
+      const y = (n: number) =>
+        50 + (100 * (n - box.top - box.height / 2)) / (scale * canvas.height);
       stop();
-      receive(src);
+      receive(src, {
+        left: x(r.left),
+        right: x(r.right),
+        top: y(r.top),
+        bottom: y(r.bottom),
+      });
     } catch {
       stop();
       fail("Capture impossible. Importez une image.");
@@ -138,7 +171,7 @@ export function CameraPanel({ receive, manual }: Props) {
     }
   }
   return (
-    <section className="camera">
+    <section className={live ? "camera immersive" : "camera"}>
       <h2>Plaque signalétique</h2>
       <p>
         Cadrez toute la plaque de face, en lumière diffuse. Gardez les petites
@@ -148,7 +181,7 @@ export function CameraPanel({ receive, manual }: Props) {
         <video autoPlay muted playsInline ref={video} hidden={!live} />
         {live ? (
           <>
-            <div className="guide" />
+            <div ref={guide} className="guide" />
             <button
               className="round closeCamera"
               aria-label="Fermer la caméra"
@@ -168,9 +201,32 @@ export function CameraPanel({ receive, manual }: Props) {
       </div>
       {live && (
         <div className="shutterRow">
+          {zoom && (
+            <input
+              aria-label="Zoom caméra"
+              type="range"
+              min={zoom.min}
+              max={zoom.max}
+              step={zoom.step}
+              value={zoom.value}
+              onChange={async (e) => {
+                const value = +e.target.value,
+                  track = stream.current?.getVideoTracks()[0];
+                if (!track) return;
+                setZoom({ ...zoom, value });
+                try {
+                  await track.applyConstraints({
+                    advanced: [{ zoom: value } as MediaTrackConstraintSet],
+                  });
+                } catch {
+                  if (stream.current) setZoom(undefined);
+                }
+              }}
+            />
+          )}
           {torch !== null && (
             <button
-              className="round"
+              className="round torch"
               aria-label="Éclairage"
               aria-pressed={torch}
               onClick={toggle}
@@ -182,9 +238,9 @@ export function CameraPanel({ receive, manual }: Props) {
         </div>
       )}
       {error && <p role="alert">{error}</p>}
-      <label className="upload">
+      <label className="upload" aria-label="Importer une photo">
         <ImagePlus />
-        Importer une photo
+        {live ? null : "Importer une photo"}
         <input
           type="file"
           accept="image/*"
@@ -212,13 +268,14 @@ export function CameraPanel({ receive, manual }: Props) {
       {manual && (
         <button
           className="link"
+          aria-label="Saisie manuelle"
           onClick={() => {
             stop();
             manual();
           }}
         >
           <Keyboard />
-          Saisie manuelle
+          {!live && "Saisie manuelle"}
         </button>
       )}
     </section>

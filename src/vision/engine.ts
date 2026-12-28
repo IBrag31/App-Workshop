@@ -162,17 +162,22 @@ export class Engine {
     });
     this.language = language;
   }
-  async recognize(image: Uint8Array, report: Report, second = false) {
-    const step = second
-      ? "Comparaison en noir et blanc"
-      : "Reconnaissance des caractères";
+  async recognize(
+    image: Uint8Array,
+    report: Report,
+    mode = "6",
+    whitelist = "",
+    label = "Reconnaissance des caractères",
+  ) {
+    const step = label;
     report(step, 0);
     const page = await this.request<Page>(
       "recognize",
       {
         image,
         options: {
-          tessedit_pageseg_mode: second ? "11" : "6",
+          tessedit_pageseg_mode: mode,
+          tessedit_char_whitelist: whitelist,
           user_defined_dpi: "300",
           preserve_interword_spaces: "1",
         },

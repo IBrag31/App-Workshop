@@ -91,34 +91,43 @@ export async function prepare(canvas: HTMLCanvasElement, signal: AbortSignal) {
     }
   }
   ctx.putImageData(pixels, 0, 0);
-  return async () => {
-    // Seuil d’Otsu sur la luminance corrigée.
-    const counts = new Uint32Array(256);
-    let total = 0;
-    for (let i = 0; i < a.length; i += 4) {
-      counts[a[i]]++;
-      total += a[i];
+  const binary = async () => {
+    // Moyenne locale dans une fenêtre glissante, sans matrice intégrale.
+    const radius = Math.max(16, Math.round(Math.min(w, h) / 18));
+    const sums = new Int32Array(w);
+    function add(row: number, sign: number) {
+      if (row >= 0 && row < h)
+        for (let x = 0; x < w; x++) sums[x] += sign * gray[row * w + x];
     }
-    let count = 0,
-      sum = 0,
-      best = 0,
-      threshold = 127;
-    for (let i = 0; i < 255; i++) {
-      count += counts[i];
-      sum += i * counts[i];
-      const other = w * h - count;
-      if (!count || !other) continue;
-      const score = count * other * (sum / count - (total - sum) / other) ** 2;
-      if (score > best) {
-        best = score;
-        threshold = i;
+    for (let i = 0; i < radius; i++) add(i, 1);
+    for (let y = 0; y < h; y++) {
+      if (y % 200 === 0) {
+        await pause();
+        signal.throwIfAborted();
+      }
+      add(y + radius, 1);
+      add(y - radius - 1, -1);
+      const rows = Math.min(h, y + radius + 1) - Math.max(0, y - radius);
+      let total = 0;
+      for (let x = 0; x < radius; x++) total += sums[x];
+      for (let x = 0; x < w; x++) {
+        if (x + radius < w) total += sums[x + radius];
+        if (x > radius) total -= sums[x - radius - 1];
+        const avg =
+          total /
+          (rows * (Math.min(w, x + radius + 1) - Math.max(0, x - radius)));
+        const i = y * w + x,
+          j = i * 4;
+        const dark = invert
+          ? gray[i] > avg + Math.max(4, (255 - avg) * 0.085)
+          : gray[i] < avg - Math.max(4, avg * 0.085);
+        a[j] = a[j + 1] = a[j + 2] = dark ? 0 : 255;
       }
     }
-    for (let i = 0; i < a.length; i += 4)
-      a[i] = a[i + 1] = a[i + 2] = a[i] > threshold ? 255 : 0;
     ctx.putImageData(pixels, 0, 0);
     return png(canvas);
   };
+  return { binary, uneven: quantile(0.75) - quantile(0.25) > 90 };
 }
 export async function png(c: HTMLCanvasElement) {
   const blob = await new Promise<Blob>((ok, no) =>
