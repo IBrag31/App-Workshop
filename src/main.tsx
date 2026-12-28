@@ -30,10 +30,11 @@ import { save, readDevices } from "./data";
 import "./style.css";
 import "./garage.css";
 import "./sheet.css";
+import { Parts } from "./Parts";
 const tabs = ["Résumé", "Garage", "Scanner", "Simuler", "Plus"];
 const menu = [
   "Statistiques financières",
-  "Stock de pièces",
+  "Pièces détachées",
   "Fournisseurs",
   "Historique des ventes",
   "Base de connaissances",
@@ -65,11 +66,11 @@ function App() {
       loaded(true);
     }).catch(unavailable);
   }, []);
-  async function switchMode(value: boolean) {
+  async function switchMode(value: boolean, destination = "") {
     try {
       await (await db).put("preferences", { id: "demo", value });
       mode(value);
-      show("");
+      show(destination);
 
       setFilter("");
     } catch {
@@ -149,7 +150,7 @@ function App() {
   if (!ready) return <main>{error || "Workshop…"}</main>;
   return (
     <>
-      <div hidden={sheet}>
+      <div hidden={sheet || modal === menu[1]}>
         <main>
           <header className={page === 2 ? "line visionHeader" : "line"}>
             <h1>
@@ -185,7 +186,10 @@ function App() {
               {...{ devices, isDemo, go, rows }}
               initialGlobal={filter === "global"}
               add={create}
-              parts={() => show(menu[1])}
+              parts={() => {
+                show(menu[1]);
+                window.scrollTo(0, 0);
+              }}
             />
           )}
           {page === 1 && (
@@ -229,7 +233,8 @@ function App() {
                       ? go(0, "global")
                       : i === 3
                         ? go(1, statuses[8])
-                        : show(i === 5 && isDemo ? settings : menu[i])
+                        : (show(i === 5 && isDemo ? settings : menu[i]),
+                          i === 1 && window.scrollTo(0, 0))
                   }
                 >
                   <Icon />
@@ -266,11 +271,29 @@ function App() {
       </div>
       {sheet ? (
         <Sheet
+          reload={async () => {
+            const list = await readDevices();
+            setReal(list);
+            const found = list.find((x) => x.id === selected?.id);
+            if (!found) throw Error("Fiche introuvable");
+            select(found);
+            return found;
+          }}
           incoming={incoming}
           original={selected}
           readonly={isDemo}
           commit={commit}
           back={dismiss}
+        />
+      ) : modal === menu[1] ? (
+        <Parts
+          key={String(isDemo)}
+          activate={isDemo ? () => switchMode(false, menu[1]) : undefined}
+          back={async () => {
+            setReal(await readDevices());
+            dismiss();
+            window.scrollTo(0, 0);
+          }}
         />
       ) : (
         modal && (
@@ -300,7 +323,7 @@ function App() {
                 <button className="primary" onClick={() => switchMode(!isDemo)}>
                   {isDemo ? "Ouvrir mon atelier" : "Afficher la démonstration"}
                 </button>
-                <p>Workshop · 0.3.2</p>
+                <p>Workshop · 0.5.1</p>
               </>
             ) : modal === menu[5] ? (
               <Transfer devices={real} done={refresh} />

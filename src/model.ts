@@ -31,6 +31,106 @@ export const kinds = [
 const jpeg = z
   .string()
   .regex(/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/);
+export const partStates = [
+  "À commander",
+  "Commandée",
+  "Expédiée",
+  "Réceptionnée",
+  "En stock",
+  "Installée",
+  "Annulée",
+  "Retournée",
+] as const;
+const partState = z.enum(partStates);
+const link = z
+  .url({ protocol: /^https?$/ })
+  .nullable()
+  .default(null);
+const quantity = z.int().positive().max(999999);
+const photo = z
+  .string()
+  .regex(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/i);
+const bill = z
+  .string()
+  .regex(/^data:application\/pdf;base64,JVBER[A-Za-z0-9+/]+=*$/);
+export const partSchema = z.strictObject({
+  id: text.default(() => crypto.randomUUID()),
+  revision: z.int().nonnegative().default(0),
+  name: text,
+  ref: optional,
+  alternative: optional,
+  brand: optional,
+  notes: optional,
+  supplier: optional,
+  product: link,
+  order: optional,
+  ordered: date,
+  expected: date,
+  arrived: date,
+  carrier: optional,
+  tracking: optional,
+  trackingUrl: link,
+  quantity: quantity.default(1),
+  received: z.int().nonnegative().default(0),
+  state: z.preprocess(
+    (v) =>
+      v === "Nécessaire" ? "À commander" : v === "Reçue" ? "Réceptionnée" : v,
+    partState,
+  ),
+  price: cents,
+  shipping: cents,
+  fees: cents,
+  flat: cents,
+  refund: amount.default(0),
+  forecast: z.boolean().default(true),
+  expenseId: optional,
+  photo: photo.nullable().default(null),
+  invoice: z.union([photo, bill]).nullable().default(null),
+  history: z
+    .array(
+      z.strictObject({
+        at: stamp,
+        state: partState,
+        received: z.int().nonnegative(),
+        quantity,
+        deviceId: optional,
+        expenseId: optional,
+        total: cents,
+        refund: amount,
+        forecast: z.boolean(),
+      }),
+    )
+    .default([]),
+});
+export type Part = z.infer<typeof partSchema>;
+export function total(p: Part) {
+  if (p.flat !== null) return p.flat;
+  return p.price === null && p.shipping === null && p.fees === null
+    ? null
+    : (p.price ?? 0) * p.quantity + (p.shipping ?? 0) + (p.fees ?? 0);
+}
+export function checkPart(p: Part) {
+  if (p.received > p.quantity)
+    throw Error("La réception dépasse la quantité commandée.");
+  if (
+    ["Réceptionnée", "En stock", "Installée"].includes(p.state) &&
+    p.received !== p.quantity
+  )
+    throw Error(
+      "Confirmez la réception complète ou choisissez un statut partiel.",
+    );
+  if (p.arrived && p.ordered && p.arrived < p.ordered)
+    throw Error("La réception précède la commande.");
+  if (p.flat !== null && [p.price, p.shipping, p.fees].some((n) => n !== null))
+    throw Error("Choisissez le total ou le détail de la commande.");
+  if (
+    (total(p) ?? 0) > 99999999999 ||
+    p.refund > (total(p) ?? 0) ||
+    (p.refund && p.forecast)
+  )
+    throw Error("Vérifiez le montant et le remboursement réel.");
+  return p;
+}
 export const schema = z.strictObject({
   id: text,
   type: text,
@@ -71,17 +171,7 @@ export const schema = z.strictObject({
       }),
     )
     .default([]),
-  parts: z
-    .array(
-      z.strictObject({
-        name: text,
-        ref: optional,
-        supplier: optional,
-        price: cents.optional(),
-        state: z.enum(["Nécessaire", "Commandée", "Reçue"]),
-      }),
-    )
-    .default([]),
+  parts: z.array(partSchema).default([]),
   checks: z
     .array(z.strictObject({ label: text, done: z.boolean() }))
     .default([]),
@@ -93,7 +183,21 @@ export const schema = z.strictObject({
   expenses: z
     .array(
       z.strictObject({
+        id: text.default(() => crypto.randomUUID()),
         category: text,
+        changes: z
+          .array(
+            z.strictObject({
+              at: stamp,
+              partId: text,
+              before: amount,
+              after: amount,
+              wasForecast: z.boolean(),
+              forecast: z.boolean(),
+              refund: amount,
+            }),
+          )
+          .optional(),
         title: optional.optional(),
         amount: amount,
         date,
@@ -214,6 +318,29 @@ export const normalize = (s: string) =>
     .replace(/\p{M}/gu, "")
     .replace(/[^a-z0-9]/g, "");
 export function validate(d: Device) {
+  const links = new Set<string>();
+  if (
+    new Set(d.expenses.map((e) => e.id)).size !== d.expenses.length ||
+    new Set(d.parts.map((p) => p.id)).size !== d.parts.length
+  )
+    throw Error("Identifiant en double.");
+  for (const p of d.parts) {
+    checkPart(p);
+    if (!p.expenseId) continue;
+    const e = d.expenses.find((e) => e.id === p.expenseId);
+    if (
+      !e ||
+      links.has(e.id) ||
+      total(p) === null ||
+      e.amount !== net(p) ||
+      e.forecast !== p.forecast
+    )
+      throw Error(
+        "Liaison de dépense invalide. Modifiez la pièce dans Workshop Parts.",
+      );
+    links.add(e.id);
+  }
+
   if (d.status === "Archivé" && (!d.previous || d.previous === "Archivé"))
     throw Error("Statut avant archivage manquant");
   if (!sold(d) && (d.sale !== null || d.sold))
@@ -228,4 +355,10 @@ export function validate(d: Device) {
   if (d.pictures.length && d.pictures.filter((p) => p.main).length !== 1)
     throw Error("Photo principale invalide");
   return d;
+}
+
+export function net(p: Part) {
+  return p.forecast && ["Annulée", "Retournée"].includes(p.state)
+    ? 0
+    : (total(p) ?? 0) - p.refund;
 }

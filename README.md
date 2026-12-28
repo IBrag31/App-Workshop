@@ -1,4 +1,4 @@
-# App-Workshop 0.3.2
+# App-Workshop 0.5.1
 
 PWA en français pour la réparation et la revente d’électroménager. React, TypeScript, Vite et IndexedDB. Aucun service distant requis.
 
@@ -14,26 +14,26 @@ Sur iPhone ou iPad, ouvrir l’URL HTTPS dans Safari, choisir Partager puis Sur 
 
 Dans Garage, le bouton + ouvre la création. Seul le type est obligatoire. Le statut initial proposé est Acquis. Choisir Acquisition envisagée pour un projet. Ouvrir une fiche, toucher le crayon, modifier les rubriques souhaitées puis enregistrer. L’étoile désigne la miniature. Une liste de contrôles est propre à chaque appareil. Les suggestions par type sont modifiables et ne constituent aucune certification.
 
-Le tri Date utilise la date d’acquisition, à défaut la création locale. Les imports sans date restent en fin de liste. L’archivage conserve les finances et le statut précédent. La suppression confirmée retire la fiche et ses photos.
+Le tri Date utilise la date d’acquisition, à défaut la création locale. Les imports sans date restent en fin de liste. L’archivage conserve les finances et le statut précédent. La suppression confirmée retire la fiche, ses dépenses, ses pièces associées et ses photos.
 
 ## Utiliser la fiche plein écran
 
 Le bouton retour ramène à la recherche, aux filtres et à la position précédente du Garage. Un dossier dont le statut vient de changer peut ne plus correspondre au filtre actif. La barre principale disparaît dans la fiche. Les quatre rubriques restent accessibles pendant le défilement.
 
 - **Identité** regroupe les informations de l’appareil. Les anciens codes restent dans Identifiants constructeur ou Autres identifiants. Les champs E-Nr et FD apparaissent pour les marques concernées, PNC pour les familles compatibles. Scanner la plaque ouvre Workshop Vision depuis Identité ou Photos.
-- **Réparation** permet de saisir le diagnostic, les interventions datées, les pièces et les contrôles. Les suggestions commencent décochées. Le prix d’une pièce est indicatif. Comptabiliser l’achat une seule fois dans Finances, en vérifiant les dépenses déjà présentes.
+- **Réparation** permet de saisir le diagnostic, les interventions datées, les pièces et les contrôles. Les suggestions commencent décochées. Une pièce sans liaison financière reste indicative. Ouvrir la pièce pour la relier à une dépense existante ou créer une ligne.
 - **Finances** détaille les coûts réels et affiche les prévisions séparément. La catégorie combinée Pièces et livraison reste groupée si la ventilation est inconnue. Utiliser **Enregistrer une vente** sur un appareil acquis, saisir le montant et la date, puis confirmer. Pour corriger une vente passée, utiliser le crayon. Toute modification du montant ou de la date demande confirmation.
 - **Photos** propose la caméra et la photothèque. Ouvrir une image pour la reclasser, la choisir comme principale ou la retirer. Une même image peut apparaître dans sa catégorie et en couverture sans être stockée deux fois.
 
 Le crayon ouvre l’édition. Les ajouts, changements de photo et contrôles cochés sont à valider avec **Enregistrer**. **Annuler** permet d’abandonner le brouillon. En consultation, la pastille de statut agit directement sur le dossier. Le menu à trois points donne accès à l’archivage, à la restauration et à la suppression définitive avec confirmation.
 
-La mise à jour 0.3.2 réutilise la base et les dossiers existants sans import initial. Ne pas réimporter les données pour mettre à jour l’application. Les sauvegardes 0.2.1 restent lisibles. Les nouveaux champs facultatifs ne sont pas destinés à une restauration dans une ancienne version de Workshop.
+La mise à jour 0.5.1 réutilise la base et les dossiers existants sans import initial. Ne pas réimporter les données pour mettre à jour l’application. Les sauvegardes 0.2.1 restent lisibles. Les nouveaux champs facultatifs ne sont pas destinés à une restauration dans une ancienne version de Workshop.
 
 ## Sauvegarde et import privés
 
 1. Dans l’atelier réel, choisir **Plus → Sauvegardes → Exporter en JSON**. Conserver une copie datée hors de l’application. Ce fichier non chiffré contient les fiches et les photos. Ne jamais le placer dans le dépôt ni dans public.
 2. Choisir un fichier dans la même rubrique ou coller le texte CSV ou JSON et toucher **Prévisualiser**. Déplier les lignes pour vérifier les montants, les statuts et les doublons. Fermer pour annuler. Seul **Confirmer l’import** écrit les données, dans une transaction unique.
-3. Le JSON de sauvegarde Workshop v1 utilise les centimes. La restauration ajoute les identifiants absents et ne remplace jamais une fiche existante. Pour récupérer une version divergente, conserver les deux exports et comparer dans un autre profil vide.
+3. Le JSON de sauvegarde Workshop v2 utilise les centimes. La restauration ajoute les identifiants absents et ne remplace jamais une fiche existante. Pour récupérer une version divergente, conserver les deux exports et comparer dans un autre profil vide.
 4. Les imports simples acceptent un CSV UTF-8 avec en-têtes, un tableau JSON d’objets ou la première feuille XLSX. Utiliser des dates AAAA-MM-JJ, des références au format texte et des prix en euros avec point ou virgule, sans symbole. Laisser les valeurs inconnues vides. Fournir type et status (libellé exact du Garage, hors Archivé). Un id stable est recommandé. La détection compare aussi série et marque ou, à défaut, type, marque, référence, date d’acquisition, achat et vente. Deux appareils strictement semblables peuvent être signalés comme doublons. Les distinguer par numéro de série.
 
 Colonnes acceptées pour l’import simple, toutes facultatives sauf type et status.
@@ -91,3 +91,17 @@ La caméra s’ouvre en plein écran. Le cadre champagne initialise la zone de l
 Toucher la photo du résultat pour agrandir l’original. Si un caractère semble douteux, choisir Améliorer la lecture et comparer les variantes sous Passes OCR. La lecture numérique du suffixe est une hypothèse. Vérifier sur l’original avant de corriger. Une correction saisie reste prioritaire. Les variantes sont enregistrées avec le scan dans la fiche.
 
 Les modèles restent ceux de la version précédente. Une installation existante complète ne demande aucun téléchargement supplémentaire du moteur. Consulter [la comparaison 0.3.1 et 0.3.2](RAPPORT-032.md).
+
+## Workshop Parts 0.5.1
+
+Ouvrir **Résumé → Pièces détachées** ou **Plus → Pièces détachées**. La démonstration garde le stock réel masqué. Dans le Garage, ouvrir une fiche enregistrée en consultation puis **Réparation → Pièces nécessaires**. Le bouton + présélectionne cet appareil. Associer une pièce existante propose les pièces sans appareil. Pour changer d’appareil, ouvrir la fiche pièce et modifier l’association. Une pièce installée doit d’abord être désinstallée en choisissant son nouvel état.
+
+- Les compteurs indiquent des fiches de pièces. Une commande expédiée ou partiellement reçue reste dans Commandées. Le filtre Statuts permet aussi de retrouver les commandes annulées, retournées et les pièces installées.
+- La désignation suffit pour créer une pièce. La quantité vaut un par défaut. Pour une livraison fractionnée, saisir la quantité reçue cumulée. Tout réceptionner remplit la quantité complète. Les dates de commande et de réception restent facultatives. Enregistrer pour valider chaque étape.
+- Le champ Fournisseur propose Sogedis, Spareka, SOS Accessoire et FixPart et accepte d’autres noms. Un lien produit ou transporteur ouvre le site concerné sur demande et requiert généralement une connexion.
+- Pour un achat déjà comptabilisé, choisir **Finances → Dépense de l’appareil** puis la ligne existante. Si le détail est inconnu, conserver le total livraison comprise. Une ligne ne peut être rattachée qu’à une seule fiche pièce. Pour un lot, utiliser la quantité. Une facture groupée doit être ventilée manuellement avant d’associer plusieurs références.
+- Pour une nouvelle dépense, sélectionner explicitement **Créer une dépense**, renseigner le montant et choisir sa nature. La prévision est proposée par défaut. Ni le statut de la commande ni sa réception ne transforment une prévision en dépense réelle. Sans liaison, la pièce reste hors des calculs de l’appareil.
+- Une annulation ou un retour neutralise une prévision liée. Pour une dépense réelle, saisir le montant cumulé effectivement remboursé. Le montant net est actualisé sur la ligne d’origine après confirmation. Les changements sont visibles dans Finances. Une dissociation ou une suppression de pièce conserve la dépense. Pour rattacher la pièce, réutiliser cette ligne.
+- Enregistrer les changements avant de quitter. Les photos JPEG, PNG, WebP et les factures PDF ou images sont stockées localement. Les sauvegardes JSON v2 incluent ces fichiers et le stock. Les sauvegardes v1 restent importables. Exporter une copie avant la mise à jour, sans désinstaller Workshop ni réimporter les dossiers existants.
+
+Pendant la prévisualisation de production, lancer aussi `node parts-test.mjs` et `node vision-test.mjs`. Voir le [rapport de la mission](RAPPORT-051.md) et le [journal des modifications](CHANGELOG.md).

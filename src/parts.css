@@ -1,0 +1,204 @@
+.parts {
+  max-width: 820px;
+  overflow-wrap: anywhere;
+}
+.parts h1 {
+  font-size: clamp(20px, 5vw, 30px);
+}
+.parts h2 {
+  font-size: 20px;
+  margin: 0;
+}
+.parts header {
+  margin-bottom: 18px;
+}
+.parts header button {
+  flex: none;
+}
+.partCounters,
+.partFilters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 14px 0;
+}
+.partCounters button {
+  background: var(--card);
+  border-radius: 20px;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  padding: 16px;
+  text-align: left;
+  color: var(--ice);
+}
+.partCounters b {
+  font-size: 27px;
+  text-align: right;
+  color: var(--gold);
+}
+.partCounters span {
+  grid-column: span 2;
+  font-size: clamp(13px, 3.4vw, 16px);
+}
+.partCounters [aria-pressed="true"] {
+  outline: 2px solid var(--gold);
+  background: var(--btn);
+}
+.parts select,
+.parts input,
+.parts textarea {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 16px;
+  color: var(--white);
+}
+.parts input[type="date"] {
+  appearance: none;
+  min-height: 48px;
+}
+.parts section {
+  padding: clamp(15px, 4vw, 24px);
+  margin-bottom: 16px;
+}
+.partList button,
+.partEntry {
+  padding: 15px 0;
+  width: 100%;
+  text-align: left;
+  color: var(--ice);
+  border-bottom: 1px solid var(--btn);
+}
+.partList button > span,
+.partEntry span {
+  flex: 1;
+  min-width: 0;
+  color: var(--white);
+  overflow-wrap: anywhere;
+}
+.parts small,
+.partEntry small {
+  display: block;
+  font-weight: 400;
+  margin: 5px 0;
+  line-height: 1.45;
+}
+.partList button img {
+  width: 50px;
+  height: 50px;
+  object-fit: cover;
+  border-radius: 12px;
+}
+.parts fieldset {
+  margin: 0;
+  padding: 0;
+  border: none;
+  min-width: 0;
+}
+.parts fieldset label {
+  display: block;
+  font-size: 14px;
+  margin: 16px 0 6px;
+}
+.parts fieldset :is(input, textarea, select) {
+  display: block;
+  margin-top: 6px;
+  min-height: 46px;
+}
+.parts textarea {
+  background: var(--btn);
+  border-radius: 14px;
+  padding: 12px;
+  min-height: 94px;
+  font: inherit;
+  font-size: 16px;
+}
+.parts strong {
+  font-size: 22px;
+  margin: 0;
+}
+.parts fieldset button,
+.parts a {
+  color: var(--gold);
+  min-height: 44px;
+}
+.parts fieldset img {
+  max-width: 100%;
+  max-height: 200px;
+  border-radius: 14px;
+}
+.parts fieldset .upload {
+  display: flex;
+  position: relative;
+  overflow: hidden;
+  padding: 14px;
+  background: var(--btn);
+  border-radius: 14px;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+}
+.parts .upload input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.parts .upload:focus-within {
+  outline: 2px solid var(--gold);
+}
+.partActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.parts footer {
+  position: sticky;
+  bottom: 0;
+  background: var(--bg);
+  padding: 12px 0 calc(env(safe-area-inset-bottom) + 10px);
+}
+.parts footer button {
+  padding: 14px 18px;
+  border-radius: 24px;
+  background: var(--btn);
+}
+.parts footer .primary {
+  background: var(--gold);
+  color: var(--bg);
+}
+.parts [role="alert"],
+.parts fieldset button.loss {
+  color: var(--loss);
+}
+.parts form {
+  margin-bottom: calc(-100px - env(safe-area-inset-bottom));
+}
+@media (min-width: 730px) {
+  .partCounters {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+.parts header button {
+  width: 44px;
+  height: 44px;
+}
+.parts .partFilters select {
+  margin: 0;
+  padding: 12px 8px;
+  min-height: 46px;
+}
+.parts input,
+.parts select,
+.parts textarea {
+  scroll-margin-bottom: 110px;
+}
+@media (max-width: 360px) {
+  .partFilters {
+    grid-template-columns: 1fr;
+  }
+  .parts header h1 {
+    font-size: 18px;
+  }
+}

@@ -1,0 +1,229 @@
+import { db, hydrate } from "./data";
+import {
+  type Part,
+  type Device,
+  checkPart,
+  validate,
+  partSchema,
+  net,
+  total,
+  pending,
+  sold,
+  money,
+} from "./model";
+export type Entry = { part: Part; owner?: Device };
+export const deviceName = (d: Device) =>
+  [d.type, d.brand, d.ref].filter(Boolean).join(" · ");
+const conflict = "Données modifiées ailleurs. Fermez puis rouvrez le module.";
+export async function inventory() {
+  const tx = (await db).transaction(["parts", "devices"]);
+  const [items, devices] = await Promise.all([
+    tx.objectStore("parts").getAll(),
+    tx.objectStore("devices").getAll(),
+  ]);
+  return {
+    stock: items.map((x) => checkPart(partSchema.parse(x))),
+    devices: devices.map(hydrate),
+  };
+}
+export function event(p: Part, d?: Device) {
+  return {
+    at: new Date().toISOString(),
+    state: p.state,
+    quantity: p.quantity,
+    received: p.received,
+    deviceId: d?.id ?? null,
+    expenseId: p.expenseId,
+    total: total(p),
+    refund: p.refund,
+    forecast: p.forecast,
+  };
+}
+export function suggestion(d: Device, p: Part) {
+  if (sold(d) || pending(d) || d.status === "Archivé") return;
+  if (
+    ["Commandée", "Expédiée"].includes(p.state) &&
+    d.status !== "En attente de pièces"
+  )
+    return "En attente de pièces";
+  const active = d.parts.filter(
+    (x) => !["Annulée", "Retournée"].includes(x.state),
+  );
+  if (
+    ["Acquis", "Diagnostic", "En attente de pièces"].includes(d.status) &&
+    active.length &&
+    active.every((x) =>
+      ["Réceptionnée", "Installée", "En stock"].includes(x.state),
+    )
+  )
+    return "En réparation";
+}
+export async function persistPart(
+  old: Entry | undefined,
+  value: Part,
+  owner: Device | undefined,
+  link: string,
+  remove = false,
+) {
+  const p = checkPart(partSchema.parse(value));
+  const source = old?.owner;
+  const changed = new Map<string, Device>();
+  function draft(d: Device) {
+    let copy = changed.get(d.id);
+    if (!copy) {
+      copy = {
+        ...d,
+        parts: [...d.parts],
+        expenses: [...d.expenses],
+        revision: d.revision + 1,
+      };
+      changed.set(d.id, copy);
+    }
+    return copy;
+  }
+  if (source) {
+    const d = draft(source);
+    d.parts = d.parts.filter((x) => x.id !== p.id);
+  }
+  if (!remove) {
+    const d = owner && draft(owner);
+    p.revision++;
+    p.expenseId = null;
+    if (link && d) {
+      if (total(p) === null)
+        throw Error(
+          "Indiquez un montant ou sélectionnez une dépense existante.",
+        );
+      const amount = net(p);
+      const existing = d.expenses.find((e) => e.id === link);
+      if (link === "new") {
+        if (old?.part.expenseId)
+          throw Error(
+            "La pièce est déjà liée. Conservez sa dépense pour modifier son montant.",
+          );
+        if (
+          d.expenses.some((e) => e.amount === amount) &&
+          !confirm(
+            "Une dépense identique existe déjà. Confirmer un achat distinct ? Sinon, choisissez la ligne existante.",
+          )
+        )
+          return false;
+        p.expenseId = crypto.randomUUID();
+        d.expenses.push({
+          id: p.expenseId,
+          category: "Pièces détachées",
+          amount,
+          forecast: p.forecast,
+          title: p.name,
+          date: p.ordered,
+        });
+      } else {
+        if (!existing || d.parts.some((x) => x.expenseId === link))
+          throw Error("Cette dépense est déjà associée ou indisponible.");
+        p.expenseId = existing.id;
+        if (existing.amount !== amount || existing.forecast !== p.forecast) {
+          if (
+            !confirm(
+              "Mettre à jour la dépense de " +
+                money(existing.amount) +
+                " à " +
+                money(amount) +
+                " (" +
+                (p.forecast ? "prévisionnelle" : "réelle") +
+                ") ?",
+            )
+          )
+            return false;
+          const audit = {
+            at: new Date().toISOString(),
+            partId: p.id,
+            before: existing.amount,
+            after: amount,
+            wasForecast: existing.forecast,
+            forecast: p.forecast,
+            refund: p.refund,
+          };
+          d.expenses = d.expenses.map((e) =>
+            e.id === link
+              ? {
+                  ...e,
+                  amount,
+                  forecast: p.forecast,
+                  changes: [...(e.changes ?? []), audit],
+                }
+              : e,
+          );
+        }
+      }
+    }
+    const prior = old?.part;
+    if (
+      prior?.expenseId &&
+      (prior.expenseId !== p.expenseId || source?.id !== owner?.id) &&
+      !confirm(
+        "La dépense précédente restera dans les finances de son appareil. Détacher le lien ?",
+      )
+    )
+      return false;
+    p.history = [...(prior?.history ?? []), event(p, d)];
+    if (d) {
+      d.parts.push(p);
+      const next = suggestion(d, p);
+      if (
+        next &&
+        (source?.id !== d.id ||
+          prior?.state !== p.state ||
+          prior.received !== p.received) &&
+        confirm(deviceName(d) + " · Passer au statut « " + next + " » ?")
+      ) {
+        d.status = next;
+        d.history = [
+          ...d.history,
+          { at: new Date().toISOString(), status: next },
+        ];
+      }
+    }
+  }
+  for (const d of changed.values()) validate(d);
+  const tx = (await db).transaction(["parts", "devices"], "readwrite");
+  const store = tx.objectStore("parts"),
+    devices = tx.objectStore("devices");
+  const saved = await store.get(p.id);
+  if (old && !source ? !saved || saved.revision !== old.part.revision : !!saved)
+    throw Error(conflict);
+  for (const d of changed.values()) {
+    const current = await devices.get(d.id);
+    if (!current || hydrate(current).revision !== d.revision - 1)
+      throw Error(conflict);
+  }
+  // Une dissociation conserve la dépense. Ne pas permettre sa recréation,
+  // même sur un autre appareil après un passage par le stock.
+  if (link === "new" && !remove) {
+    const previous = new Map(
+      p.history
+        .filter((h) => h.expenseId && h.deviceId)
+        .map((h) => [JSON.stringify([h.deviceId, h.expenseId]), h]),
+    );
+    for (const h of previous.values()) {
+      if (h.expenseId === p.expenseId) continue;
+      const row = await devices.get(h.deviceId!);
+      if (
+        row &&
+        hydrate(row).expenses.some((e) => e.id === h.expenseId && e.amount > 0)
+      )
+        throw Error(
+          "Une dépense existe encore sur " +
+            deviceName(hydrate(row)) +
+            ". Sélectionnez cette ligne existante ou vérifiez ses finances avant de créer une autre dépense.",
+        );
+    }
+  }
+  // Toutes les validations précèdent la première écriture.
+  const writes: Promise<unknown>[] = [...changed.values()].map((d) =>
+    devices.put(d),
+  );
+  if (!remove && !owner) writes.push(store.put(p));
+  else if (saved) writes.push(store.delete(p.id));
+  await Promise.all([...writes, tx.done]);
+  return true;
+}

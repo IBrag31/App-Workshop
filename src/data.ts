@@ -3,12 +3,6 @@ import { schema, statuses, type Device } from "./model";
 export { statuses, type Device };
 type Related = { id: string; deviceId: string };
 export type Intervention = Related & { description: string; date: string };
-export type Part = {
-  id: string;
-  name: string;
-  stock: number;
-  costCents: number;
-};
 export type Expense = Related & {
   amountCents: number;
   date: string;
@@ -64,15 +58,36 @@ export const demo: Device[] = [
   }),
 );
 // Adaptation en lecture de la version 0.1.0, sans réécriture au démarrage.
+export function withIds(raw: Record<string, any>) {
+  return {
+    ...raw,
+    parts: raw.parts?.map((p: any, i: number) => ({
+      ...p,
+      id: p.id ?? raw.id + ":p:" + i,
+      received: p.received ?? (p.state === "Reçue" ? 1 : 0),
+    })),
+    expenses: raw.expenses?.map((e: any, i: number) => ({
+      ...e,
+      id: e.id ?? raw.id + ":e:" + i,
+    })),
+  };
+}
 export function hydrate(raw: Record<string, any>): Device {
-  if (raw.revision !== undefined) return raw as Device;
+  if (raw.revision !== undefined) {
+    if (
+      raw.parts.every((p: any) => p.id) &&
+      raw.expenses.every((e: any) => e.id)
+    )
+      return raw as Device;
+    return schema.parse(withIds(raw));
+  }
   const aliases: Record<string, string> = {
     Acquisition: "Acquis",
     "Attente de pièces": "En attente de pièces",
     Réparation: "En réparation",
   };
   return schema.parse({
-    ...raw,
+    ...withIds(raw),
     brand: raw.brand?.trim() || null,
     ref: raw.ref?.trim() || null,
     plan: raw.plan?.trim() || null,

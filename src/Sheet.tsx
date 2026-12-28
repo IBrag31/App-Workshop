@@ -32,6 +32,9 @@ import { duration, Investment, Returns, euros } from "./Investment";
 import { Thumb, Result, investment } from "./Garage";
 import { Scanner } from "./vision/Scanner";
 import { attach, type Attachment } from "./vision/scan";
+import { event as partEvent } from "./partsStore";
+import { Parts } from "./Parts";
+import { total } from "./model";
 import { PicturesPanel } from "./Pictures";
 
 function controls(type: string) {
@@ -246,12 +249,14 @@ function Field({
   );
 }
 export function Sheet({
+  reload,
   incoming,
   back,
   original,
   readonly,
   commit,
 }: {
+  reload: () => Promise<Device>;
   back: () => void;
   incoming?: Attachment;
   original?: Device;
@@ -284,6 +289,7 @@ export function Sheet({
     [date, setDate] = useState<string | null>(null);
 
   const [dirty, markDirty] = useState(!!incoming);
+  const [partFocus, focusPart] = useState("");
   const [scanning, scan] = useState(false);
   useEffect(() => {
     if (!dirty && !(panel === "sale" && (sale !== null || date))) return;
@@ -455,6 +461,19 @@ export function Sheet({
             e = d.expenses[i],
             part = d.parts[i],
             c = d.checks[i];
+          if (k === "expenses" && d.parts.some((p) => p.expenseId === e.id))
+            return (
+              <article key={e.id} className="entry">
+                <div>
+                  <b>{e.title || e.category}</b>
+                  <small>
+                    {e.forecast ? "Prévisionnelle" : "Réelle"} · Modifier dans
+                    Pièces nécessaires
+                  </small>
+                </div>
+                <b>{euros(e.amount)}</b>
+              </article>
+            );
           return (
             <article id={k + i} key={i}>
               {!edit ? (
@@ -593,6 +612,12 @@ export function Sheet({
           next.checks.some((c) => !c.label?.trim())
         )
           throw Error("Réparation · complétez ou retirez les lignes vides.");
+        next = {
+          ...next,
+          parts: next.parts.map((p) =>
+            String(p.state) === "Reçue" ? { ...p, received: 1 } : p,
+          ),
+        };
         const parsed = schema.safeParse(next);
         if (!parsed.success)
           throw Error(
@@ -600,6 +625,8 @@ export function Sheet({
               parsed.error.issues.map((i) => i.path.join(" ")).join(", "),
           );
         next = validate(parsed.data);
+        if (!original)
+          for (const part of next.parts) part.history = [partEvent(part, next)];
       }
       setBusy(true);
       await commit(next);
@@ -671,6 +698,22 @@ export function Sheet({
     fail("");
     popup("sale");
   }
+  if (partFocus)
+    return (
+      <Parts
+        focus={partFocus}
+        device={d}
+        back={async () => {
+          try {
+            update(await reload());
+          } catch {
+            fail("Impossible de recharger la fiche.");
+          }
+          focusPart("");
+          window.scrollTo(0, 0);
+        }}
+      />
+    );
   if (scanning)
     return (
       <main>
@@ -900,7 +943,64 @@ export function Sheet({
           <>
             {card("diagnostic", "Diagnostic", fields(repairs))}
             {group("jobs")}
-            {group("parts")}
+            {!original
+              ? group("parts")
+              : card(
+                  "parts",
+                  "Pièces nécessaires",
+                  <>
+                    {d.parts.map((p) => (
+                      <button
+                        className="partEntry"
+                        key={p.id}
+                        disabled={edit || readonly || busy}
+                        onClick={() => {
+                          focusPart(p.id);
+                          window.scrollTo(0, 0);
+                        }}
+                      >
+                        <span>
+                          {p.name} × {p.quantity}
+                          <small>
+                            {p.state} · {p.received}/{p.quantity} reçue(s) ·{" "}
+                            {euros(total(p))}
+                          </small>
+                        </span>
+                        <i className="round">
+                          <Pencil size={17} />
+                        </i>
+                      </button>
+                    ))}
+                    {!d.parts.length && <p>Aucune pièce renseignée</p>}
+                    {edit ? (
+                      <small>Enregistrez la fiche pour gérer les pièces.</small>
+                    ) : (
+                      !readonly && (
+                        <button
+                          className="link"
+                          disabled={busy}
+                          onClick={() => {
+                            focusPart("pick");
+                            window.scrollTo(0, 0);
+                          }}
+                        >
+                          Associer une pièce existante
+                        </button>
+                      )
+                    )}
+                  </>,
+                  <button
+                    className="round"
+                    disabled={busy || edit}
+                    aria-label="Ajouter une pièce"
+                    onClick={() => {
+                      focusPart("new");
+                      window.scrollTo(0, 0);
+                    }}
+                  >
+                    <Plus />
+                  </button>,
+                )}
             {group("checks")}
           </>
         )}
@@ -919,6 +1019,27 @@ export function Sheet({
               </>,
             )}
             {group("expenses")}
+            {d.expenses.some((e) => e.changes?.length) && (
+              <section className="block">
+                <details>
+                  <summary>Historique des dépenses liées</summary>
+                  {d.expenses.flatMap(
+                    (e) =>
+                      e.changes?.map((h, i) => (
+                        <p key={e.id + i}>
+                          {e.title || e.category} ·{" "}
+                          {new Date(h.at).toLocaleString("fr")}
+                          <br />
+                          {money(h.before)} (
+                          {h.wasForecast ? "prévision" : "réel"}) →{" "}
+                          {money(h.after)} ({h.forecast ? "prévision" : "réel"})
+                          · Remboursé {money(h.refund)}
+                        </p>
+                      )) ?? [],
+                  )}
+                </details>
+              </section>
+            )}
             {card(
               "time",
               "Temps de travail",
@@ -1032,7 +1153,7 @@ export function Sheet({
                 onClick={() => {
                   if (
                     confirm(
-                      "Supprimer définitivement cette fiche et toutes ses photos ?",
+                      "Supprimer définitivement cette fiche, ses dépenses, ses pièces associées et toutes ses photos ?",
                     )
                   ) {
                     popup(null);

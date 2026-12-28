@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import Papa from "papaparse";
 import { z } from "zod";
-import { db, hydrate } from "./data";
+import { inventory } from "./partsStore";
+import { partSchema, checkPart, type Part } from "./model";
+import { db, hydrate, withIds } from "./data";
 import {
   balance,
   finance,
@@ -16,15 +18,16 @@ import {
 import { Download, FileUp } from "lucide-react";
 
 const format = "workshop";
-const version = 1;
+const version = 2;
 const backup = z.strictObject({
   format: z.literal(format),
   version: z.literal(version),
   devices: z.array(schema),
+  stock: z.array(partSchema),
 });
-function download(devices: Device[]) {
+function download({ devices, stock }: { devices: Device[]; stock: Part[] }) {
   const url = URL.createObjectURL(
-    new Blob([JSON.stringify({ format, version, devices })], {
+    new Blob([JSON.stringify({ format, version, devices, stock })], {
       type: "application/json",
     }),
   );
@@ -103,6 +106,7 @@ function flat(obj: Record<string, unknown>) {
 async function load(file: File) {
   let rows: unknown[];
   let restore = false;
+  let stock: Part[] = [];
   if (/\.json$/i.test(file.name)) {
     const parsed = JSON.parse(await file.text());
     if (Array.isArray(parsed)) rows = parsed;
@@ -115,7 +119,32 @@ async function load(file: File) {
           )
         )
           throw Error("Sauvegarde incomplète");
-      rows = backup.parse(parsed).devices;
+      if (parsed.version === 2) {
+        const idRequired = z.object({ id: z.string().trim().min(1) });
+        z.object({
+          devices: z.array(
+            z.object({
+              parts: z.array(idRequired),
+              expenses: z.array(idRequired),
+            }),
+          ),
+          stock: z.array(idRequired),
+        }).parse(parsed);
+      }
+      if (parsed.version === 1) {
+        if ("stock" in parsed) throw Error("Version de stock invalide");
+        parsed.devices = parsed.devices.map(withIds);
+        parsed.version = 2;
+        parsed.stock = [];
+      }
+      const result = backup.parse(parsed);
+      rows = result.devices;
+      stock = result.stock.map(checkPart);
+      const ids = [...result.devices.flatMap((d) => d.parts), ...stock].map(
+        (p) => p.id,
+      );
+      if (new Set(ids).size !== ids.length || stock.some((p) => p.expenseId))
+        throw Error("Liaison ou identifiant de pièce invalide");
     }
   } else {
     let table: unknown[][];
@@ -138,7 +167,7 @@ async function load(file: File) {
       return Object.fromEntries(keys.map((k, j) => [k, row[j]]));
     });
   }
-  if (!rows.length) throw Error("Fichier vide");
+  if (!rows.length && !stock.length) throw Error("Fichier vide");
   const devices = rows.map((row, i) => {
     try {
       if (!row || typeof row !== "object") throw Error("Dossier attendu");
@@ -163,7 +192,7 @@ async function load(file: File) {
         image.src = src;
         await image.decode();
       }
-  return { devices, restore };
+  return { devices, restore, stock };
 }
 function duplicate(a: Device, b: Device) {
   if (a.id === b.id) return true;
@@ -200,15 +229,24 @@ export function Transfer({
     [message, notify] = useState(""),
     [busy, wait] = useState(false);
   const [restore, restoring] = useState(false);
+  const [loose, stock] = useState<Part[]>([]);
   const [paste, setPaste] = useState("");
   const fresh = rows.filter((r) => !r.skip).map((r) => r.d);
   const b = balance(fresh);
   async function prepare(file: File) {
     set([]);
+    stock([]);
     wait(true);
     notify("Lecture locale…");
     try {
       const result = await load(file);
+      const local = await inventory();
+      const ids = new Set(
+        [...local.devices.flatMap((d) => d.parts), ...local.stock].map(
+          (p) => p.id,
+        ),
+      );
+      stock(result.stock.filter((p) => !ids.has(p.id)));
       restoring(result.restore);
       set(preview(devices, result.devices, result.restore));
       notify(
@@ -229,11 +267,27 @@ export function Transfer({
   async function apply() {
     wait(true);
     try {
-      const tx = (await db).transaction("devices", "readwrite");
-      const saved = (await tx.store.getAll()).map(hydrate);
+      const tx = (await db).transaction(["devices", "parts"], "readwrite");
+      const store = tx.objectStore("devices"),
+        parts = tx.objectStore("parts");
+      const saved = (await store.getAll()).map(hydrate);
+      const ids = new Set(
+        [...saved.flatMap((d) => d.parts), ...(await parts.getAll())].map(
+          (p) => p.id,
+        ),
+      );
+      if (
+        [...fresh.flatMap((d) => d.parts), ...loose].some((p) => ids.has(p.id))
+      )
+        throw Error("Pièce déjà présente. Vérifiez la sauvegarde.");
+
       if (preview(saved, fresh, restore).some((r) => r.skip))
         throw Error("La base a changé. Rechargez le fichier.");
-      await Promise.all([...fresh.map((d) => tx.store.add(d)), tx.done]);
+      await Promise.all([
+        ...fresh.map((d) => store.add(d)),
+        ...loose.map((p) => parts.add(p)),
+        tx.done,
+      ]);
       await done();
     } catch (e) {
       notify("Import interrompu · " + String(e));
@@ -244,14 +298,14 @@ export function Transfer({
   return (
     <>
       <p>
-        Sauvegarde JSON v1 · {devices.length} fiches réelles, photos incluses.
-        Fichier non chiffré à conserver en lieu sûr.
+        Sauvegarde JSON v2 · {devices.length} fiches réelles, photos, pièces et
+        justificatifs inclus. Fichier non chiffré à conserver en lieu sûr.
       </p>
       <button
         className="primary"
         onClick={async () => {
           try {
-            download((await (await db).getAll("devices")).map(hydrate));
+            download(await inventory());
           } catch {
             notify("Export impossible. Vérifiez le stockage.");
           }
@@ -294,6 +348,7 @@ export function Transfer({
           onChange={(e) => {
             setPaste(e.target.value);
             set([]);
+            stock([]);
             notify("");
           }}
         />
@@ -328,10 +383,19 @@ export function Transfer({
           </small>
         </details>
       ))}
-      {!!rows.length && (
+      {loose.map((p) => (
+        <details key={p.id}>
+          <summary>
+            {p.name} × {p.quantity} · {p.state}
+          </summary>
+          {p.ref}
+        </details>
+      ))}
+      {!!(rows.length || loose.length) && (
         <>
           <p>
-            {fresh.length} à ajouter · {rows.length - fresh.length} doublon(s)
+            {loose.length} pièce(s) indépendante(s) · {fresh.length} à ajouter ·{" "}
+            {rows.length - fresh.length} doublon(s)
           </p>
           <p>
             {b.count} ventes · {money(b.sales)}
@@ -344,7 +408,7 @@ export function Transfer({
           </p>
           <button
             className="primary"
-            disabled={!fresh.length || busy}
+            disabled={(!fresh.length && !loose.length) || busy}
             onClick={apply}
           >
             Confirmer l’import
@@ -382,7 +446,7 @@ export function StorageInfo() {
         width="90"
         alt="Workshop"
       />
-      <small>Version 0.3.2</small>
+      <small>Version 0.5.1</small>
       <p>{info}</p>
     </footer>
   );
