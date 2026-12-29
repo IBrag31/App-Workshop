@@ -1,5 +1,13 @@
 # Journal de Workshop
 
+## 0.5.2 · Smart Workflow
+
+- Attente de pièces indépendante du statut, réservation du stock et suivi des livraisons.
+- Compteurs partagés par le Garage et le Résumé, commandes en cours et journal daté.
+- Proposition de passage en Prêt à vendre et vente confirmée, modifiable et annulable avec frais.
+- Répertoire fournisseurs, historique et délais observés.
+- Migration de lecture v1 et sauvegarde JSON v3 compatible en lecture avec v1 et v2.
+
 ## 0.5.1 · Workshop Parts
 
 - Tableau de bord des pièces et des commandes, recherche, fournisseurs, pièces jointes et suivi des livraisons partielles.

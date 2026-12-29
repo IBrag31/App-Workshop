@@ -1,3 +1,5 @@
+import { Suppliers } from "./Suppliers";
+import "./workflow.css";
 import { createRoot } from "react-dom/client";
 import { useLayoutEffect, useRef, useEffect, useState } from "react";
 import {
@@ -150,7 +152,7 @@ function App() {
   if (!ready) return <main>{error || "Workshop…"}</main>;
   return (
     <>
-      <div hidden={sheet || modal === menu[1]}>
+      <div hidden={sheet || modal === menu[1] || modal === menu[2]}>
         <main>
           <header className={page === 2 ? "line visionHeader" : "line"}>
             <h1>
@@ -233,8 +235,10 @@ function App() {
                       ? go(0, "global")
                       : i === 3
                         ? go(1, statuses[8])
-                        : (show(i === 5 && isDemo ? settings : menu[i]),
-                          i === 1 && window.scrollTo(0, 0))
+                        : (show(
+                            (i === 2 || i === 5) && isDemo ? settings : menu[i],
+                          ),
+                          (i === 1 || i === 2) && window.scrollTo(0, 0))
                   }
                 >
                   <Icon />
@@ -285,6 +289,8 @@ function App() {
           commit={commit}
           back={dismiss}
         />
+      ) : modal === menu[2] ? (
+        <Suppliers back={dismiss} />
       ) : modal === menu[1] ? (
         <Parts
           key={String(isDemo)}
@@ -323,7 +329,7 @@ function App() {
                 <button className="primary" onClick={() => switchMode(!isDemo)}>
                   {isDemo ? "Ouvrir mon atelier" : "Afficher la démonstration"}
                 </button>
-                <p>Workshop · 0.5.1</p>
+                <p>Workshop · 0.5.2</p>
               </>
             ) : modal === menu[5] ? (
               <Transfer devices={real} done={refresh} />

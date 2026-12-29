@@ -44,7 +44,7 @@ const status = (p: Part) =>
   (p.received && p.received < p.quantity
     ? " · " + p.received + "/" + p.quantity
     : "");
-const supplierList = ["Sogedis", "Spareka", "SOS Accessoire", "FixPart"];
+import { roster } from "./suppliers";
 export function Parts({ back, device, focus, activate }: Props) {
   const [data, set] = useState<Awaited<ReturnType<typeof inventory>>>(),
     [error, fail] = useState(""),
@@ -54,7 +54,11 @@ export function Parts({ back, device, focus, activate }: Props) {
     [selected, select] = useState(focus === "pick" ? "" : (focus ?? ""));
   async function load() {
     try {
-      set(activate ? { stock: [], devices: [] } : await inventory());
+      set(
+        activate
+          ? { stock: [], devices: [], suppliers: [] }
+          : await inventory(),
+      );
     } catch {
       fail("Impossible de lire le stock local.");
     }
@@ -70,6 +74,12 @@ export function Parts({ back, device, focus, activate }: Props) {
         ),
       ]
     : [];
+  const supplierList = roster(
+    data?.suppliers ?? [],
+    entries.map((e) => e.part),
+  )
+    .filter((s) => !s.archived)
+    .map((s) => s.name);
   const all = device ? entries.filter((e) => !e.owner) : entries;
   const matches = all.filter(
     ({ part: p, owner: d }) =>
@@ -102,6 +112,7 @@ export function Parts({ back, device, focus, activate }: Props) {
   if (data && selected && (selected === "new" || current))
     return (
       <Editor
+        supplierList={supplierList}
         old={current}
         devices={data.devices}
         target={device}
@@ -232,19 +243,22 @@ const transitions: Partial<Record<Part["state"], [string, Part["state"]]>> = {
   Commandée: ["Marquer expédiée", "Expédiée"],
   Expédiée: ["Tout réceptionner", "Réceptionnée"],
   Réceptionnée: ["Mettre en stock", "En stock"],
-  "En stock": ["Installer", "Installée"],
+  "En stock": ["Réserver", "Réservée"],
+  Réservée: ["Installer", "Installée"],
 };
 const blank = () => ({
   ...partSchema.parse({ name: "Pièce", state: "À commander" }),
   name: "",
 });
 function Editor({
+  supplierList,
   old,
   devices,
   target,
   back,
   done,
 }: {
+  supplierList: string[];
   old?: Entry;
   devices: Device[];
   target?: Device;
@@ -269,7 +283,7 @@ function Editor({
   function state(s: Part["state"]) {
     change({
       state: s,
-      ...(["Réceptionnée", "En stock", "Installée"].includes(s)
+      ...(["Réceptionnée", "En stock", "Réservée", "Installée"].includes(s)
         ? { received: p.quantity }
         : s === "À commander" ||
             (["Commandée", "Expédiée"].includes(s) && p.received === p.quantity)
@@ -278,7 +292,12 @@ function Editor({
     });
   }
   const next = transitions[p.state];
-  const complete = ["Réceptionnée", "Installée", "En stock"].includes(p.state);
+  const complete = [
+    "Réceptionnée",
+    "Installée",
+    "Réservée",
+    "En stock",
+  ].includes(p.state);
   const options =
     d?.expenses.filter(
       (e) => !d.parts.some((o) => o.id !== p.id && o.expenseId === e.id),
@@ -324,7 +343,7 @@ function Editor({
     fail("");
     try {
       if (!remove && !p.name.trim()) throw Error("Indiquez la désignation.");
-      if (!remove && p.state === "Installée" && !d)
+      if (!remove && ["Installée", "Réservée"].includes(p.state) && !d)
         throw Error("Sélectionnez l’appareil de destination.");
       if (
         !remove &&
@@ -513,6 +532,21 @@ function Editor({
                 ))}
               </select>
             </label>
+            {d && (
+              <label className="tick partNeed">
+                <input
+                  type="checkbox"
+                  checked={p.needed !== false}
+                  onChange={(e) => change({ needed: e.target.checked })}
+                />
+                Nécessaire à la réparation
+              </label>
+            )}
+            {d && p.state === "En stock" && (
+              <small>
+                Réservez le lot pour lever l’attente de cet appareil.
+              </small>
+            )}
             {field("ref", "Référence constructeur")}
             {field("alternative", "Référence alternative")}
             {field("brand", "Marque")}
@@ -562,6 +596,17 @@ function Editor({
                   {next[0]}
                 </button>
               )}
+              {["Commandée", "Expédiée"].includes(p.state) &&
+                p.received < p.quantity - 1 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      change({ received: p.received + 1, state: "Expédiée" })
+                    }
+                  >
+                    Recevoir une unité
+                  </button>
+                )}
               {p.state === "Commandée" && (
                 <button type="button" onClick={() => state("Réceptionnée")}>
                   Tout réceptionner

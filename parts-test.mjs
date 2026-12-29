@@ -1,7 +1,7 @@
 import { chromium } from "playwright-core";
 import { readFile, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { finance, balance, validate, schema } from "./src/model.ts";
+import { waiting, finance, balance, validate, schema } from "./src/model.ts";
 import assert from "node:assert/strict";
 const dir = await mkdtemp(tmpdir() + "/parts-test-");
 const url = new URL(
@@ -147,7 +147,8 @@ try {
   await save();
   await book();
   let device = target(await data());
-  assert.equal(device.status, "En attente de pièces");
+  assert.equal(device.status, "En réparation");
+  assert(waiting(device));
   assert.equal(device.expenses.length, 1);
   assert.equal(device.parts[0].expenseId, device.expenses[0].id);
   assert.deepEqual(balance(await data()), stats);
@@ -199,7 +200,8 @@ try {
   await save();
   await loc(".partEntry").first().waitFor();
   device = target(await data());
-  assert.equal(device.status, "En attente de pièces");
+  assert.equal(device.status, "En réparation");
+  assert(waiting(device));
   assert.equal(finance(device).capital, finance(original).capital);
   assert.equal(finance(device).forecast, 800);
   const kit = () => loc(".partEntry").filter({ hasText: "Kit test" }).click();
@@ -213,12 +215,13 @@ try {
   await fill("received", "1");
   await save();
   await loc(".partEntry").first().waitFor();
-  assert.equal(target(await data()).status, "En attente de pièces");
+  assert(waiting(target(await data())));
   await kit();
   await click("Tout réceptionner");
   await save();
   await loc(".partEntry").first().waitFor();
   assert.equal(target(await data()).status, "En réparation");
+  assert(!waiting(target(await data())));
   await kit();
   await click("Installer");
   await save();
@@ -257,7 +260,7 @@ try {
   await click("Exporter en JSON");
   const buffer = await readFile(await (await dl).path());
   const backup = JSON.parse(buffer.toString());
-  assert.equal(backup.version, 2);
+  assert.equal(backup.version, 3);
   assert.equal(backup.stock.length, 1);
   assert.equal(target(backup.devices).expenses[1].changes.at(-1).refund, 1100);
   assert(backup.stock[0].invoice && backup.stock[0].photo);

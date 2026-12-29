@@ -1,0 +1,112 @@
+.waitBadge,
+.sheet .waitBadge,
+.fleet.list .waitBadge {
+  color: var(--gold);
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.sheet .extraWait,
+.parts fieldset label.partNeed {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+}
+.parts fieldset label.partNeed input,
+.extraWait input {
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--gold);
+}
+.recap {
+  margin: 12px 0;
+  line-height: 1.45;
+}
+.recap > div,
+.orderBrief button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 9px 0;
+  border-top: 1px solid var(--btn);
+  gap: 10px;
+}
+.recap dt {
+  color: var(--ice);
+}
+.recap dd {
+  margin: 0;
+  text-align: right;
+  font-weight: 600;
+}
+.context .closeDeal,
+.cancelSale {
+  min-height: 48px;
+  width: 100%;
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 20px;
+}
+.context .closeDeal {
+  background: var(--gold);
+  color: var(--bg);
+}
+.cancelSale {
+  background: var(--btn);
+  color: var(--loss);
+}
+.orderBrief small,
+.suppliers small,
+.sheet #history small {
+  display: block;
+  margin-top: 5px;
+}
+.orderBrief .line > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.orderBrief .line b {
+  font-size: 23px;
+  color: var(--gold);
+}
+.orderBrief button {
+  width: 100%;
+  margin-top: 12px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.suppliers section {
+  margin-top: 18px;
+}
+.suppliers article {
+  border-top: 1px solid var(--btn);
+  padding: 16px 0;
+}
+.suppliers a,
+.suppliers article .link {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  color: var(--gold);
+  justify-content: flex-start;
+}
+.sheet #history p {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 410px) {
+  .orderBrief {
+    padding: 14px;
+  }
+  .orderBrief small {
+    font-size: 12px;
+  }
+  .context {
+    padding: 14px;
+  }
+  .recap {
+    font-size: 14px;
+  }
+}

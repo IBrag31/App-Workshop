@@ -1,5 +1,5 @@
 import { openDB } from "idb";
-import { schema, statuses, type Device } from "./model";
+import { migrate, schema, statuses, type Device } from "./model";
 export { statuses, type Device };
 type Related = { id: string; deviceId: string };
 export type Intervention = Related & { description: string; date: string };
@@ -72,7 +72,10 @@ export function withIds(raw: Record<string, any>) {
     })),
   };
 }
-export function hydrate(raw: Record<string, any>): Device {
+export function hydrate(raw: Record<string, any>) {
+  return migrate(decodeDevice(raw));
+}
+function decodeDevice(raw: Record<string, any>): Device {
   if (raw.revision !== undefined) {
     if (
       raw.parts.every((p: any) => p.id) &&

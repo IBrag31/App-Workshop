@@ -172,7 +172,7 @@ try {
   await button("Enregistrer une vente");
   await field("sale", "50,20");
   await field("sold", "2026-03-10");
-  await button("Confirmer la vente");
+  await button("Enregistrer et clôturer la vente");
   await loc(".figures .gain").filter({ hasText: /34,20/ }).waitFor();
   await button("Retour");
   await p.reload();

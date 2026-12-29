@@ -14,6 +14,7 @@ export function Investment({ d }: { d: Device }) {
   const { cost, forecast } = finance(d);
   const sums = new Map<string, number>();
   if (!pending(d)) {
+    if (sold(d) && d.flow?.fee) sums.set("Frais de vente", d.flow.fee);
     if (d.purchase !== null) sums.set("Achat", d.purchase);
     for (const e of d.expenses) {
       if (e.forecast) continue;

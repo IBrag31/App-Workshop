@@ -1,3 +1,4 @@
+import { matchesStatus, labelStatus, waiting } from "./model";
 import { useState, useEffect, useRef } from "react";
 import {
   WashingMachine,
@@ -63,7 +64,11 @@ export function Rows({
   summary?: boolean;
 }) {
   return (
-    <section className={summary ? "list records" : "list records fleet"}>
+    <section
+      className={
+        summary ? "list records fleet liveDevices" : "list records fleet"
+      }
+    >
       {list.length ? (
         list.map((d) => {
           const f = finance(d),
@@ -80,36 +85,42 @@ export function Rows({
                 )}
               </div>
               <span>
-                {summary ? (
-                  d.plan ||
-                  d.jobs.find((j) => !j.done)?.description ||
-                  d.diagnosis ||
-                  "Intervention non renseignée"
-                ) : (
-                  <>
-                    <b className={"tone t" + statuses.indexOf(d.status)}>
-                      {d.status}
-                    </b>
-                    <small>
-                      {inv.label} ·{" "}
-                      {inv.value === null ? "—" : money(inv.value)}
-                    </small>
-                    {!pending(d) && (sold(d) || f.potential !== null) && (
-                      <small>
-                        {sold(d) ? "Bénéfice" : "Potentiel"} ·{" "}
-                        <Result value={f.profit} />
-                      </small>
-                    )}
-                  </>
+                <b className={"tone t" + statuses.indexOf(d.status)}>
+                  {labelStatus(d.status)}
+                </b>
+                {sold(d) && (
+                  <small>
+                    Vente ·{" "}
+                    {d.sold
+                      ? d.sold.split("-").reverse().join("/")
+                      : "Sans date"}
+                  </small>
+                )}
+                {waiting(d) && (
+                  <small className="waitBadge">En attente de pièces</small>
+                )}
+                {summary && (
+                  <small>
+                    {d.jobs.find((j) => !j.done)?.description ||
+                      d.plan ||
+                      d.diagnosis ||
+                      "Diagnostic à renseigner"}
+                  </small>
+                )}
+                <small>
+                  {inv.label} · {inv.value === null ? "—" : money(inv.value)}
+                </small>
+                {!pending(d) && (sold(d) || f.potential !== null) && (
+                  <small>
+                    {sold(d) ? "Bénéfice" : "Potentiel"} ·{" "}
+                    <Result value={f.profit} />
+                  </small>
                 )}
               </span>
-              {summary ? (
+
+              <i className="round">
                 <ChevronRight size={19} />
-              ) : (
-                <i className="round">
-                  <ChevronRight size={19} />
-                </i>
-              )}
+              </i>
             </button>
           );
         })
@@ -152,11 +163,13 @@ export function Garage({
         ? finance(d).capital
         : sort === "Rentabilité"
           ? finance(d).roi
-          : d.acquired || d.created;
+          : filter === "Vendu"
+            ? d.sold
+            : d.acquired || d.created;
   const list = devices
     .filter(
       (d) =>
-        (!filter || d.status === filter) &&
+        matchesStatus(d, filter) &&
         (!brand || brand === d.brand) &&
         (!type || type === d.type) &&
         normalize(
@@ -204,9 +217,10 @@ export function Garage({
           if (!e.deltaX) e.currentTarget.scrollLeft += e.deltaY;
         }}
       >
-        {["", ...statuses].map((s) => (
+        {["", "En cours", ...statuses].map((s) => (
           <button key={s} aria-pressed={filter === s} onClick={() => change(s)}>
-            {s || "Tous"} · {devices.filter((d) => !s || d.status === s).length}
+            {s === statuses[3] ? s : labelStatus(s) || "Tous"} ·{" "}
+            {devices.filter((d) => matchesStatus(d, s)).length}
           </button>
         ))}
       </div>

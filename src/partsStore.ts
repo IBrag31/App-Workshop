@@ -1,3 +1,4 @@
+import { type Supplier } from "./suppliers";
 import { db, hydrate } from "./data";
 import {
   type Part,
@@ -7,8 +8,7 @@ import {
   partSchema,
   net,
   total,
-  pending,
-  sold,
+  record,
   money,
 } from "./model";
 export type Entry = { part: Part; owner?: Device };
@@ -16,12 +16,14 @@ export const deviceName = (d: Device) =>
   [d.type, d.brand, d.ref].filter(Boolean).join(" · ");
 const conflict = "Données modifiées ailleurs. Fermez puis rouvrez le module.";
 export async function inventory() {
-  const tx = (await db).transaction(["parts", "devices"]);
-  const [items, devices] = await Promise.all([
+  const tx = (await db).transaction(["parts", "devices", "preferences"]);
+  const [items, devices, directory] = await Promise.all([
     tx.objectStore("parts").getAll(),
     tx.objectStore("devices").getAll(),
+    tx.objectStore("preferences").get("suppliers"),
   ]);
   return {
+    suppliers: (directory?.value ?? []) as Supplier[],
     stock: items.map((x) => checkPart(partSchema.parse(x))),
     devices: devices.map(hydrate),
   };
@@ -38,25 +40,6 @@ export function event(p: Part, d?: Device) {
     refund: p.refund,
     forecast: p.forecast,
   };
-}
-export function suggestion(d: Device, p: Part) {
-  if (sold(d) || pending(d) || d.status === "Archivé") return;
-  if (
-    ["Commandée", "Expédiée"].includes(p.state) &&
-    d.status !== "En attente de pièces"
-  )
-    return "En attente de pièces";
-  const active = d.parts.filter(
-    (x) => !["Annulée", "Retournée"].includes(x.state),
-  );
-  if (
-    ["Acquis", "Diagnostic", "En attente de pièces"].includes(d.status) &&
-    active.length &&
-    active.every((x) =>
-      ["Réceptionnée", "Installée", "En stock"].includes(x.state),
-    )
-  )
-    return "En réparation";
 }
 export async function persistPart(
   old: Entry | undefined,
@@ -83,6 +66,11 @@ export async function persistPart(
   }
   if (source) {
     const d = draft(source);
+    if (remove || source.id !== owner?.id)
+      d.flow = record(
+        d,
+        (remove ? "Pièce supprimée · " : "Pièce dissociée · ") + p.name,
+      ).flow;
     d.parts = d.parts.filter((x) => x.id !== p.id);
   }
   if (!remove) {
@@ -168,19 +156,32 @@ export async function persistPart(
     p.history = [...(prior?.history ?? []), event(p, d)];
     if (d) {
       d.parts.push(p);
-      const next = suggestion(d, p);
       if (
-        next &&
-        (source?.id !== d.id ||
-          prior?.state !== p.state ||
-          prior.received !== p.received) &&
-        confirm(deviceName(d) + " · Passer au statut « " + next + " » ?")
+        source?.id !== d.id ||
+        prior?.state !== p.state ||
+        prior.received !== p.received ||
+        prior.needed !== p.needed ||
+        prior.quantity !== p.quantity
       ) {
-        d.status = next;
-        d.history = [
-          ...d.history,
-          { at: new Date().toISOString(), status: next },
-        ];
+        const action =
+          p.state === "Commandée"
+            ? "Commande"
+            : p.state === "Réceptionnée"
+              ? "Réception"
+              : p.received > 0 && p.received < p.quantity
+                ? "Réception partielle"
+                : p.state;
+        d.flow = record(
+          d,
+          action +
+            " · " +
+            p.name +
+            " · " +
+            p.received +
+            "/" +
+            p.quantity +
+            (p.needed === false ? " · Facultative" : ""),
+        ).flow;
       }
     }
   }

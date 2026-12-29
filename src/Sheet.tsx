@@ -1,3 +1,15 @@
+import { Recap, CancelSale, Timeline } from "./Workflow";
+import {
+  primary,
+  activeStates,
+  workflow,
+  labelStatus,
+  waiting,
+  warnings,
+  changes,
+  passed,
+  today,
+} from "./model";
 import { useState, useEffect, type ReactNode } from "react";
 import {
   ChevronLeft,
@@ -119,7 +131,15 @@ const options: Record<string, readonly string[]> = {
     "Pièces et livraison",
   ],
 };
-const amounts = ["price", "amount", "purchase", "estimate", "sale", "original"];
+const amounts = [
+  "fee",
+  "price",
+  "amount",
+  "purchase",
+  "estimate",
+  "sale",
+  "original",
+];
 type Values = Record<string, unknown>;
 function Field({
   name,
@@ -285,6 +305,7 @@ export function Sheet({
   const f = finance(d),
     inv = investment(d);
   const [panel, popup] = useState<"menu" | "status" | "sale" | null>(null);
+  const [fee, setFee] = useState<number | null>(null);
   const [sale, setSale] = useState<number | null>(null),
     [date, setDate] = useState<string | null>(null);
 
@@ -405,7 +426,9 @@ export function Sheet({
           ...items,
           k === "expenses"
             ? { ...blank.expenses, forecast: pending(d) }
-            : blank[k],
+            : k === "jobs"
+              ? { ...blank.jobs, id: crypto.randomUUID() }
+              : blank[k],
         ],
       });
       begin(k + items.length);
@@ -580,28 +603,41 @@ export function Sheet({
           )
         )
           return;
+        let automatic = !!original && sold(next) !== sold(original);
         if (
-          original &&
-          sold(original) &&
-          (original.sale !== next.sale ||
-            original.sold !== next.sold ||
-            !sold(next)) &&
-          !confirm("Confirmer la modification de la vente historique ?")
-        )
-          return;
-        if (
-          sold(next) &&
-          (!original || !sold(original)) &&
-          next.sale !== null &&
-          !confirm("Confirmer la vente à " + money(next.sale) + " ?")
-        )
-          return;
+          passed(next) &&
+          (!original || !passed(original)) &&
+          !pending(next) &&
+          !sold(next) &&
+          !["Archivé", "En vente", "Prêt à vendre", statuses[3]].includes(
+            next.status,
+          )
+        ) {
+          if (
+            confirm(
+              [
+                "Tous les contrôles internes sont validés.",
+                warnings(next),
+                "Passer au statut « Prêt à vendre » ?",
+              ]
+                .filter(Boolean)
+                .join("\n"),
+            )
+          ) {
+            next = { ...next, status: "Prêt à vendre" };
+            automatic = true;
+          }
+        }
         if (original?.status !== next.status)
           next = {
             ...next,
             history: [
               ...next.history,
-              { at: new Date().toISOString(), status: next.status },
+              {
+                at: new Date().toISOString(),
+                status: next.status,
+                auto: automatic,
+              },
             ],
           };
         if (next.expenses.some((e) => e.amount == null))
@@ -624,7 +660,7 @@ export function Sheet({
             "Champ invalide ou incomplet · " +
               parsed.error.issues.map((i) => i.path.join(" ")).join(", "),
           );
-        next = validate(parsed.data);
+        next = changes(original, validate(parsed.data));
         if (!original)
           for (const part of next.parts) part.history = [partEvent(part, next)];
       }
@@ -693,11 +729,28 @@ export function Sheet({
     persist({ ...d, status });
   }
   function startSale() {
-    setSale(null);
-    setDate(null);
+    setSale(d.sale);
+    setFee(d.flow?.fee ?? null);
+    setDate(d.sold);
     fail("");
     popup("sale");
   }
+  const closing: Device = {
+    ...d,
+    status: "Vendu",
+    sale,
+    sold: date,
+    flow: {
+      ...workflow(d),
+      fee,
+      beforeSale: sold(d) ? workflow(d).beforeSale : d.status,
+    },
+  };
+  const validSale =
+    sale !== null &&
+    date &&
+    date <= today() &&
+    (!d.acquired || date >= d.acquired);
   if (partFocus)
     return (
       <Parts
@@ -780,16 +833,23 @@ export function Sheet({
           {!edit && (
             <button
               className={"status tone t" + statuses.indexOf(d.status)}
-              disabled={readonly || archived || busy}
+              disabled={readonly || archived || busy || sold(d)}
               onClick={() => popup("status")}
             >
-              {d.status}
+              {labelStatus(d.status)}
               {!readonly && !archived && <ChevronDown size={16} />}
             </button>
           )}
         </div>
       </div>
-      {edit && !archived && (
+      {waiting(d) && <p className="waitBadge">En attente de pièces</p>}
+      {d.status === statuses[3] && (
+        <p role="alert">
+          Ancien statut en attente. Choisissez le statut principal depuis la
+          pastille pour confirmer la situation.
+        </p>
+      )}
+      {edit && !archived && !sold(d) && (
         <label>
           Statut
           <select
@@ -797,9 +857,16 @@ export function Sheet({
             value={d.status}
             onChange={(e) => patch({ status: e.target.value })}
           >
-            {statuses.slice(0, -1).map((s) => (
-              <option key={s}>{s}</option>
-            ))}
+            {d.status === statuses[3] && (
+              <option value={statuses[3]}>À confirmer</option>
+            )}
+            {primary
+              .filter((s) => s !== "Vendu")
+              .map((s) => (
+                <option key={s} value={s}>
+                  {labelStatus(s)}
+                </option>
+              ))}
           </select>
         </label>
       )}
@@ -926,13 +993,9 @@ export function Sheet({
             {card("notes", "Notes complémentaires", fields({ notes: "Notes" }))}
             {card(
               "history",
-              "Historique des statuts",
+              "Historique des événements",
               <>
-                {d.history.map((h, i) => (
-                  <p key={i}>
-                    {h.status} · {new Date(h.at).toLocaleString("fr")}
-                  </p>
-                ))}
+                <Timeline d={d} />
                 <small>Identifiant · {d.id}</small>
               </>,
               <></>,
@@ -1001,7 +1064,23 @@ export function Sheet({
                     <Plus />
                   </button>,
                 )}
+            {!readonly && !archived && !sold(d) && (
+              <label className="tick extraWait">
+                <input
+                  type="checkbox"
+                  checked={!!d.flow?.manual}
+                  onChange={(e) => {
+                    editing(true);
+                    patch({
+                      flow: { ...workflow(d), manual: e.target.checked },
+                    });
+                  }}
+                />
+                Attente supplémentaire de pièces
+              </label>
+            )}
             {group("checks")}
+            {warnings(d) && <p className="waitBadge">{warnings(d)}</p>}
           </>
         )}
         {tab === 2 && (
@@ -1056,17 +1135,29 @@ export function Sheet({
               "resale",
               "Revente",
               <>
-                {fields({
-                  estimate: "Revente estimée",
-                  sale: "Vente réelle",
-                  sold: "Date de vente",
-                })}
-                <Returns d={d} />
-                {!edit && !readonly && !sold(d) && !archived && !pending(d) && (
-                  <button className="primary" onClick={startSale}>
-                    Enregistrer une vente
-                  </button>
+                {fields({ estimate: "Revente estimée" })}
+                {sold(d) && (
+                  <p>
+                    Vente réelle · {euros(d.sale)} · {d.sold || "Sans date"}
+                    <br />
+                    Frais de vente · {euros(d.flow?.fee)}
+                  </p>
                 )}
+                <Returns d={d} />
+                {!edit &&
+                  !readonly &&
+                  !archived &&
+                  !pending(d) &&
+                  d.status !== statuses[3] && (
+                    <>
+                      <button className="primary" onClick={startSale}>
+                        {sold(d)
+                          ? "Modifier la vente"
+                          : "Enregistrer une vente"}
+                      </button>
+                      <CancelSale d={d} busy={busy} save={persist} />
+                    </>
+                  )}
               </>,
             )}
           </>
@@ -1122,7 +1213,10 @@ export function Sheet({
                 <Pencil />
                 Modifier l’appareil
               </button>
-              <button disabled={archived} onClick={() => popup("status")}>
+              <button
+                disabled={archived || sold(d)}
+                onClick={() => popup("status")}
+              >
                 <Circle />
                 Changer le statut
               </button>
@@ -1168,16 +1262,21 @@ export function Sheet({
           ) : panel === "status" ? (
             <>
               <h2>Changer le statut</h2>
-              {statuses.slice(0, -1).map((s) => (
-                <button key={s} onClick={() => changeStatus(s)}>
-                  {s}
-                  {s === d.status && <Check size={18} />}
-                </button>
-              ))}
+              {primary
+                .filter(
+                  (s) =>
+                    s !== "Vendu" || (!pending(d) && d.status !== statuses[3]),
+                )
+                .map((s) => (
+                  <button key={s} onClick={() => changeStatus(s)}>
+                    {labelStatus(s)}
+                    {s === d.status && <Check size={18} />}
+                  </button>
+                ))}
             </>
           ) : (
             <>
-              <h2>Enregistrer une vente</h2>
+              <h2>{sold(d) ? "Modifier la vente" : "Enregistrer une vente"}</h2>
               <Field
                 name="sale"
                 edit
@@ -1192,20 +1291,52 @@ export function Sheet({
                 value={date}
                 change={(v) => setDate(v as string | null)}
               />
+              <Field
+                name="fee"
+                edit
+                label="Frais de vente supplémentaires"
+                value={fee}
+                change={(v) => setFee(v as number | null)}
+              />
+              <small>Ajouter uniquement les frais absents des dépenses.</small>
               {error && <p role="alert">{error}</p>}
-              <button
-                disabled={busy}
-                className="primary"
-                onClick={() => {
-                  if (sale === null || !date) {
-                    fail("Renseignez le montant et la date de vente.");
-                    return;
-                  }
-                  persist({ ...d, status: "Vendu", sale, sold: date });
-                }}
-              >
-                Confirmer la vente
-              </button>
+              {date && !validSale && (
+                <p className="loss">
+                  Vérifiez le prix et la date. La vente doit être comprise entre
+                  l’acquisition et aujourd’hui.
+                </p>
+              )}
+              {validSale && (
+                <>
+                  <Recap d={closing} />
+                  {warnings(d) && (
+                    <p className="waitBadge">Attention · {warnings(d)}</p>
+                  )}
+                  <button
+                    disabled={busy}
+                    className="primary closeDeal"
+                    onClick={() => {
+                      if (
+                        confirm(
+                          (sold(d)
+                            ? "Confirmer la modification"
+                            : "Confirmer la vente") +
+                            " à " +
+                            money(sale) +
+                            " le " +
+                            date +
+                            " ?",
+                        )
+                      )
+                        persist(closing);
+                    }}
+                  >
+                    {sold(d)
+                      ? "Confirmer la modification"
+                      : "Enregistrer et clôturer la vente"}
+                  </button>
+                </>
+              )}
             </>
           )}
           <button className="cancel" onClick={closePanel}>

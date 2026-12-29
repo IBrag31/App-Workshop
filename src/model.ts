@@ -37,6 +37,7 @@ export const partStates = [
   "Expédiée",
   "Réceptionnée",
   "En stock",
+  "Réservée",
   "Installée",
   "Annulée",
   "Retournée",
@@ -62,6 +63,7 @@ export const partSchema = z.strictObject({
   brand: optional,
   notes: optional,
   supplier: optional,
+  needed: z.boolean().optional(),
   product: link,
   order: optional,
   ordered: date,
@@ -113,7 +115,7 @@ export function checkPart(p: Part) {
   if (p.received > p.quantity)
     throw Error("La réception dépasse la quantité commandée.");
   if (
-    ["Réceptionnée", "En stock", "Installée"].includes(p.state) &&
+    ["Réceptionnée", "En stock", "Réservée", "Installée"].includes(p.state) &&
     p.received !== p.quantity
   )
     throw Error(
@@ -151,10 +153,23 @@ export const schema = z.strictObject({
   specs: optional,
   notes: optional,
   status,
+  flow: z
+    .strictObject({
+      version: z.literal(1),
+      manual: z.boolean(),
+      beforeSale: status.nullable(),
+      fee: cents,
+      events: z.array(
+        z.strictObject({ id: text, at: stamp, label: text, auto: z.boolean() }),
+      ),
+    })
+    .optional(),
   previous: status.nullable().default(null),
   created: stamp.nullable().default(null),
   revision: z.int().nonnegative().default(0),
-  history: z.array(z.strictObject({ at: stamp, status })).default([]),
+  history: z
+    .array(z.strictObject({ at: stamp, status, auto: z.boolean().optional() }))
+    .default([]),
   symptoms: optional,
   diagnosis: optional,
   codes: optional,
@@ -164,6 +179,7 @@ export const schema = z.strictObject({
   jobs: z
     .array(
       z.strictObject({
+        id: z.string().optional(),
         description: text,
         date,
         done: z.boolean(),
@@ -225,7 +241,14 @@ export type Device = z.infer<typeof schema>;
 export const effective = (d: Device) =>
   d.status === "Archivé" ? d.previous : d.status;
 export const pending = (d: Device) => effective(d) === statuses[0];
-export const sold = (d: Device) => effective(d) === "Vendu";
+export const today = () => {
+  const d = new Date();
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000)
+    .toISOString()
+    .slice(0, 10);
+};
+export const sold = (d: Device) =>
+  effective(d) === "Vendu" && (!d.sold || d.sold <= today());
 export const money = (n: number | null) =>
   n === null
     ? "Non renseigné"
@@ -252,6 +275,7 @@ export function finance(d: Device) {
   for (const e of d.expenses)
     if (budget || e.forecast) forecast += e.amount;
     else cost += e.amount;
+  if (sold(d)) cost += d.flow?.fee ?? 0;
   const revenue = sold(d) ? d.sale : null;
   const actual = revenue === null ? null : revenue - cost;
   const potential = d.estimate === null ? null : d.estimate - cost - forecast;
@@ -289,6 +313,7 @@ export function balance(list: Device[], month = "") {
         if (!e.forecast && matches(e.date)) expenses += e.amount;
     }
     if (sold(d) && matches(d.sold)) {
+      expenses += d.flow?.fee ?? 0;
       if (f.revenue === null) {
         unknown++;
         continue;
@@ -343,6 +368,9 @@ export function validate(d: Device) {
 
   if (d.status === "Archivé" && (!d.previous || d.previous === "Archivé"))
     throw Error("Statut avant archivage manquant");
+  if (d.sold && d.sold > today())
+    throw Error("La vente ne peut pas être datée dans le futur.");
+  if (!sold(d) && d.flow?.fee) throw Error("Frais de vente sans vente.");
   if (!sold(d) && (d.sale !== null || d.sold))
     throw Error("Pour enregistrer une vente, choisissez Vendu.");
   if (d.acquired && d.sold && d.sold < d.acquired)
@@ -361,4 +389,144 @@ export function net(p: Part) {
   return p.forecast && ["Annulée", "Retournée"].includes(p.state)
     ? 0
     : (total(p) ?? 0) - p.refund;
+}
+
+export const primary = statuses.filter(
+  (s) => s !== "En attente de pièces" && s !== "Archivé",
+);
+export const activeStates = primary.filter(
+  (s) => s !== "Vendu" && s !== "Acquisition envisagée",
+);
+export const labelStatus = (s: string) =>
+  s === "Diagnostic"
+    ? "En diagnostic"
+    : s === "Contrôle qualité"
+      ? "En contrôle qualité"
+      : s === statuses[3]
+        ? "Statut à confirmer"
+        : s;
+export function workflow(d: Device): NonNullable<Device["flow"]> {
+  return (
+    d.flow ?? {
+      version: 1,
+      manual: false,
+      beforeSale: null,
+      fee: null,
+      events: [],
+    }
+  );
+}
+export const missing = (p: Part) =>
+  p.needed !== false &&
+  ["À commander", "Commandée", "Expédiée", "En stock"].includes(p.state);
+export const waiting = (d: Device) =>
+  !sold(d) &&
+  !pending(d) &&
+  d.status !== "Archivé" &&
+  (d.status === statuses[3] || !!d.flow?.manual || d.parts.some(missing));
+export const underway = (d: Device) =>
+  waiting(d) ||
+  ["Acquis", "Diagnostic", "En réparation", "Contrôle qualité"].includes(
+    d.status,
+  );
+export function matchesStatus(d: Device, filter: string) {
+  if (filter === "En cours") return underway(d);
+  if (filter === statuses[3]) return waiting(d);
+  if (filter === "Vendu") return sold(d);
+  return !filter || d.status === filter;
+}
+export function priorStatus(d: Device) {
+  return [...d.history]
+    .reverse()
+    .find((h) => activeStates.some((s) => s === h.status))?.status;
+}
+// Version 1 du suivi. Aucune écriture ni date historique fabriquée à la lecture.
+export function migrate(d: Device): Device {
+  if (d.jobs.some((j) => !j.id))
+    d = {
+      ...d,
+      jobs: d.jobs.map((j, i) => (j.id ? j : { ...j, id: d.id + "-job-" + i })),
+    };
+  if (d.flow) return d;
+  const flow = workflow(d);
+  let { status, previous } = d;
+  if (effective(d) === statuses[3]) {
+    const prior = priorStatus(d) ?? activeStates.find((s) => s === previous);
+    if (prior) {
+      if (status === "Archivé") previous = prior;
+      else {
+        status = prior;
+        previous = null;
+      }
+    }
+    flow.manual = !d.parts.some(missing);
+  }
+  if (effective(d) === "Vendu") flow.beforeSale = priorStatus(d) ?? null;
+  return { ...d, status, previous, flow };
+}
+export function record(d: Device, label: string, auto = false) {
+  const f = workflow(d);
+  return {
+    ...d,
+    flow: {
+      ...f,
+      events: [
+        ...f.events,
+        { id: crypto.randomUUID(), at: new Date().toISOString(), label, auto },
+      ],
+    },
+  };
+}
+export const passed = (d: Device) =>
+  d.checks.length > 0 && d.checks.every((c) => c.done);
+export function warnings(d: Device) {
+  return [
+    waiting(d) && "Pièces en attente",
+    d.checks.some((c) => !c.done) && "Contrôles incomplets",
+    d.jobs.some((j) => !j.done) && "Interventions non terminées",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+export function changes(old: Device | undefined, next: Device) {
+  const completed = new Map<string, number>();
+  for (const j of old?.jobs ?? [])
+    if (j.done)
+      completed.set(
+        j.id ?? j.description,
+        1 + (completed.get(j.id ?? j.description) ?? 0),
+      );
+  for (const j of next.jobs)
+    if (j.done) {
+      const count = completed.get(j.id ?? j.description) ?? 0;
+      if (count) completed.set(j.id ?? j.description, count - 1);
+      else next = record(next, "Intervention réalisée · " + j.description);
+    }
+  if (passed(next) && (!old || !passed(old)))
+    next = record(next, "Contrôle qualité terminé", true);
+  if (!!old?.flow?.manual !== !!next.flow?.manual)
+    next = record(
+      next,
+      next.flow?.manual
+        ? "Attente supplémentaire activée"
+        : "Attente supplémentaire levée",
+    );
+  const saleText = (d: Device) =>
+    [
+      money(d.sale),
+      d.sold ?? "Sans date",
+      "Frais " + money(d.flow?.fee ?? 0),
+    ].join(" · ");
+  if (old && sold(old) && !sold(next))
+    next = record(next, "Vente annulée · " + saleText(old));
+  if (sold(next)) {
+    if (!old || !sold(old))
+      next = record(next, "Vente enregistrée · " + saleText(next));
+    else if (saleText(old) !== saleText(next))
+      next = record(
+        next,
+        "Vente modifiée · " + saleText(old) + " → " + saleText(next),
+      );
+  }
+  return next;
 }

@@ -1,3 +1,5 @@
+import { supplierSchema, checkDirectory, type Supplier } from "./suppliers";
+import { migrate } from "./model";
 import { useEffect, useState } from "react";
 import Papa from "papaparse";
 import { z } from "zod";
@@ -18,16 +20,21 @@ import {
 import { Download, FileUp } from "lucide-react";
 
 const format = "workshop";
-const version = 2;
+const version = 3;
 const backup = z.strictObject({
   format: z.literal(format),
   version: z.literal(version),
   devices: z.array(schema),
   stock: z.array(partSchema),
+  suppliers: z.array(supplierSchema),
 });
-function download({ devices, stock }: { devices: Device[]; stock: Part[] }) {
+function download({
+  devices,
+  stock,
+  suppliers,
+}: Awaited<ReturnType<typeof inventory>>) {
   const url = URL.createObjectURL(
-    new Blob([JSON.stringify({ format, version, devices, stock })], {
+    new Blob([JSON.stringify({ format, version, devices, stock, suppliers })], {
       type: "application/json",
     }),
   );
@@ -107,6 +114,7 @@ async function load(file: File) {
   let rows: unknown[];
   let restore = false;
   let stock: Part[] = [];
+  let suppliers: Supplier[] = [];
   if (/\.json$/i.test(file.name)) {
     const parsed = JSON.parse(await file.text());
     if (Array.isArray(parsed)) rows = parsed;
@@ -115,11 +123,11 @@ async function load(file: File) {
       for (const d of parsed.devices ?? [])
         if (
           Object.keys(schema.shape).some(
-            (k) => k !== "identifiers" && !Object.hasOwn(d, k),
+            (k) => k !== "identifiers" && k !== "flow" && !Object.hasOwn(d, k),
           )
         )
           throw Error("Sauvegarde incomplète");
-      if (parsed.version === 2) {
+      if (parsed.version === 2 || parsed.version === 3) {
         const idRequired = z.object({ id: z.string().trim().min(1) });
         z.object({
           devices: z.array(
@@ -137,7 +145,12 @@ async function load(file: File) {
         parsed.version = 2;
         parsed.stock = [];
       }
+      if (parsed.version === 2 && !Object.hasOwn(parsed, "suppliers")) {
+        parsed.version = 3;
+        parsed.suppliers = [];
+      }
       const result = backup.parse(parsed);
+      suppliers = checkDirectory(result.suppliers);
       rows = result.devices;
       stock = result.stock.map(checkPart);
       const ids = [...result.devices.flatMap((d) => d.parts), ...stock].map(
@@ -167,7 +180,8 @@ async function load(file: File) {
       return Object.fromEntries(keys.map((k, j) => [k, row[j]]));
     });
   }
-  if (!rows.length && !stock.length) throw Error("Fichier vide");
+  if (!rows.length && !stock.length && !suppliers.length)
+    throw Error("Fichier vide");
   const devices = rows.map((row, i) => {
     try {
       if (!row || typeof row !== "object") throw Error("Dossier attendu");
@@ -192,7 +206,7 @@ async function load(file: File) {
         image.src = src;
         await image.decode();
       }
-  return { devices, restore, stock };
+  return { devices: devices.map(migrate), restore, stock, suppliers };
 }
 function duplicate(a: Device, b: Device) {
   if (a.id === b.id) return true;
@@ -229,6 +243,7 @@ export function Transfer({
     [message, notify] = useState(""),
     [busy, wait] = useState(false);
   const [restore, restoring] = useState(false);
+  const [vendors, setVendors] = useState<Supplier[]>([]);
   const [loose, stock] = useState<Part[]>([]);
   const [paste, setPaste] = useState("");
   const fresh = rows.filter((r) => !r.skip).map((r) => r.d);
@@ -236,6 +251,7 @@ export function Transfer({
   async function prepare(file: File) {
     set([]);
     stock([]);
+    setVendors([]);
     wait(true);
     notify("Lecture locale…");
     try {
@@ -247,6 +263,11 @@ export function Transfer({
         ),
       );
       stock(result.stock.filter((p) => !ids.has(p.id)));
+      const additions = result.suppliers.filter(
+        (s) => !local.suppliers.some((l) => l.id === s.id),
+      );
+      checkDirectory([...local.suppliers, ...additions]);
+      setVendors(additions);
       restoring(result.restore);
       set(preview(devices, result.devices, result.restore));
       notify(
@@ -267,9 +288,17 @@ export function Transfer({
   async function apply() {
     wait(true);
     try {
-      const tx = (await db).transaction(["devices", "parts"], "readwrite");
+      const tx = (await db).transaction(
+        ["devices", "parts", "preferences"],
+        "readwrite",
+      );
       const store = tx.objectStore("devices"),
         parts = tx.objectStore("parts");
+      const prefs = tx.objectStore("preferences");
+      const directory = checkDirectory([
+        ...((await prefs.get("suppliers"))?.value ?? []),
+        ...vendors,
+      ]);
       const saved = (await store.getAll()).map(hydrate);
       const ids = new Set(
         [...saved.flatMap((d) => d.parts), ...(await parts.getAll())].map(
@@ -284,6 +313,9 @@ export function Transfer({
       if (preview(saved, fresh, restore).some((r) => r.skip))
         throw Error("La base a changé. Rechargez le fichier.");
       await Promise.all([
+        ...(vendors.length
+          ? [prefs.put({ id: "suppliers", value: directory })]
+          : []),
         ...fresh.map((d) => store.add(d)),
         ...loose.map((p) => parts.add(p)),
         tx.done,
@@ -298,7 +330,7 @@ export function Transfer({
   return (
     <>
       <p>
-        Sauvegarde JSON v2 · {devices.length} fiches réelles, photos, pièces et
+        Sauvegarde JSON v3 · {devices.length} fiches réelles, photos, pièces et
         justificatifs inclus. Fichier non chiffré à conserver en lieu sûr.
       </p>
       <button
@@ -349,6 +381,7 @@ export function Transfer({
             setPaste(e.target.value);
             set([]);
             stock([]);
+            setVendors([]);
             notify("");
           }}
         />
@@ -391,7 +424,10 @@ export function Transfer({
           {p.ref}
         </details>
       ))}
-      {!!(rows.length || loose.length) && (
+      {vendors.map((s) => (
+        <p key={s.id}>Fournisseur · {s.name}</p>
+      ))}
+      {!!(rows.length || loose.length || vendors.length) && (
         <>
           <p>
             {loose.length} pièce(s) indépendante(s) · {fresh.length} à ajouter ·{" "}
@@ -408,7 +444,9 @@ export function Transfer({
           </p>
           <button
             className="primary"
-            disabled={(!fresh.length && !loose.length) || busy}
+            disabled={
+              (!fresh.length && !loose.length && !vendors.length) || busy
+            }
             onClick={apply}
           >
             Confirmer l’import
@@ -446,7 +484,7 @@ export function StorageInfo() {
         width="90"
         alt="Workshop"
       />
-      <small>Version 0.5.1</small>
+      <small>Version 0.5.2</small>
       <p>{info}</p>
     </footer>
   );

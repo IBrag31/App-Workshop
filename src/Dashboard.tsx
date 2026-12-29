@@ -1,3 +1,8 @@
+import { type Part, matchesStatus, underway, labelStatus } from "./model";
+import { db } from "./data";
+import { outbound } from "./suppliers";
+import { deviceName } from "./partsStore";
+import { useEffect } from "react";
 import { balance, money, percent } from "./model";
 import { useState } from "react";
 import {
@@ -48,7 +53,32 @@ export function Dashboard({
   const example = isDemo && (global || !offset);
   const sales = example ? 245000 : b.sales,
     cost = example ? 117000 : b.expenses;
-  const repairs = devices.filter((d) => d.status === statuses[4]);
+  const repairs = devices.filter(underway);
+  const [stock, setStock] = useState<Part[]>([]);
+  useEffect(() => {
+    let on = true;
+    if (!isDemo)
+      db.then((c) => c.getAll("parts"))
+        .then((items) => {
+          if (on) setStock(items);
+        })
+        .catch(() => setStock([]));
+    return () => {
+      on = false;
+    };
+  }, [isDemo, devices]);
+  const orders = [
+    ...devices.flatMap((d) =>
+      d.parts.map((p) => ({ p, owner: deviceName(d) })),
+    ),
+    ...(isDemo ? [] : stock).map((p) => ({ p, owner: "Stock" })),
+  ]
+    .filter(({ p }) => outbound(p) || p.state === "À commander")
+    .sort((a, b) =>
+      (a.p.expected ?? "9999").localeCompare(b.p.expected ?? "9999"),
+    );
+  const ordered = orders.filter(({ p }) => outbound(p));
+
   return (
     <>
       <div className="line">
@@ -223,7 +253,7 @@ export function Dashboard({
           return (
             <button key={s} onClick={() => go(1, s)}>
               <Icon />
-              <b>{devices.filter((d) => d.status === s).length}</b>
+              <b>{devices.filter((d) => matchesStatus(d, s)).length}</b>
               <span>
                 {
                   [
@@ -243,18 +273,67 @@ export function Dashboard({
         <summary>Tous les statuts</summary>
         {statuses.map((s) => (
           <button className="line" key={s} onClick={() => go(1, s)}>
-            {s}
-            <b>{devices.filter((d) => d.status === s).length}</b>
+            {s === statuses[3] ? s : labelStatus(s)}
+            <b>{devices.filter((d) => matchesStatus(d, s)).length}</b>
           </button>
         ))}
       </details>
       <div className="line">
-        <h2>Réparations en cours</h2>
-        <button className="link" onClick={() => go(1, statuses[4])}>
+        <h2>Appareils en cours · {repairs.length}</h2>
+        <button className="link" onClick={() => go(1, "En cours")}>
           Tout voir <ChevronRight size={16} />
         </button>
       </div>
       {rows(repairs)}
+      <div className="line">
+        <h2>Suivi des commandes</h2>
+        <button className="link" onClick={parts}>
+          Pièces <ChevronRight size={16} />
+        </button>
+      </div>
+      <section className="orderBrief">
+        <div className="line">
+          {[
+            ["À commander", orders.length - ordered.length],
+            ["Commandées", ordered.length],
+            [
+              "Partielles",
+              ordered.filter(
+                ({ p }) => p.received > 0 && p.received < p.quantity,
+              ).length,
+            ],
+          ].map(([k, n]) => (
+            <div key={k}>
+              <b>{n}</b>
+              <small>{k}</small>
+            </div>
+          ))}
+        </div>
+        {orders.slice(0, 3).map(({ p, owner }) => (
+          <button key={p.id} onClick={parts}>
+            <span>
+              {p.name} · {p.supplier || "Fournisseur à préciser"}
+              <small>
+                {owner} · {p.state} · {p.received}/{p.quantity}
+              </small>
+              {p.expected && (
+                <small>
+                  Livraison prévue le{" "}
+                  {p.expected.split("-").reverse().join("/")}
+                </small>
+              )}
+            </span>
+            <i className="round">
+              <ChevronRight />
+            </i>
+          </button>
+        ))}
+        {orders.length > 3 && (
+          <button className="link" onClick={parts}>
+            Tout voir ({orders.length})
+          </button>
+        )}
+      </section>
     </>
   );
 }
