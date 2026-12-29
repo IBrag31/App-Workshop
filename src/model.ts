@@ -270,15 +270,18 @@ export function parseMoney(raw: string) {
 }
 export function finance(d: Device) {
   const budget = pending(d);
-  let cost = budget ? 0 : (d.purchase ?? 0),
-    forecast = budget ? (d.purchase ?? 0) : 0;
-  for (const e of d.expenses)
-    if (budget || e.forecast) forecast += e.amount;
-    else cost += e.amount;
-  if (sold(d)) cost += d.flow?.fee ?? 0;
+  const cost = payments(d).reduce((n, r) => n + r.amount, 0);
+  const forecast = d.expenses.reduce(
+    (n, e) => (budget || e.forecast ? n + e.amount : n),
+    budget ? (d.purchase ?? 0) : 0,
+  );
   const revenue = sold(d) ? d.sale : null;
-  const actual = revenue === null ? null : revenue - cost;
-  const potential = d.estimate === null ? null : d.estimate - cost - forecast;
+  const actual =
+    revenue === null || d.purchase === null ? null : revenue - cost;
+  const potential =
+    d.estimate === null || d.purchase === null
+      ? null
+      : d.estimate - cost - forecast;
   const profit = sold(d) ? actual : potential;
   const investment = cost + (sold(d) ? 0 : forecast);
   const time =
@@ -296,34 +299,74 @@ export function finance(d: Device) {
     hour: time && profit !== null ? Math.round((profit * 60) / time) : null,
   };
 }
-export function balance(list: Device[], month = "") {
+export type Period = string | { from: string; to: string };
+export function includesDay(period: Period, day: string | null) {
+  if (!period) return true;
+  if (!day) return false;
+  return typeof period === "string"
+    ? day.startsWith(period)
+    : day >= period.from && day <= period.to;
+}
+// Une dépense liée à une pièce existe déjà dans expenses.
+export function payments(d: Device) {
+  const rows: { category: string; date: string | null; amount: number }[] = [];
+  if (!pending(d)) {
+    if (d.purchase !== null)
+      rows.push({
+        category: "Acquisition",
+        date: d.acquired,
+        amount: d.purchase,
+      });
+    for (const { category, date, amount, forecast } of d.expenses)
+      if (!forecast) rows.push({ category, date, amount });
+    if (sold(d) && d.flow?.fee)
+      rows.push({
+        category: "Frais de vente",
+        date: d.sold,
+        amount: d.flow.fee,
+      });
+  }
+  return rows;
+}
+export function balance(list: Device[], period: Period = "") {
   let sales = 0,
     cost = 0,
     expenses = 0,
     count = 0,
     capital = 0,
-    unknown = 0;
-  const matches = (day: string | null) => !month || day?.startsWith(month);
+    unknown = 0,
+    missingCost = 0,
+    missingPurchase = 0,
+    missingCapital = 0,
+    entries = 0;
+  const categories = new Map<string, number>();
   for (const d of list) {
     const f = finance(d);
     capital += f.capital;
-    if (!pending(d)) {
-      if (matches(d.acquired)) expenses += d.purchase ?? 0;
-      for (const e of d.expenses)
-        if (!e.forecast && matches(e.date)) expenses += e.amount;
+    if (!pending(d) && d.purchase === null) {
+      if (!sold(d)) missingCapital++;
+      if (includesDay(period, d.acquired)) missingPurchase++;
     }
-    if (sold(d) && matches(d.sold)) {
-      expenses += d.flow?.fee ?? 0;
-      if (f.revenue === null) {
-        unknown++;
-        continue;
+    for (const row of payments(d))
+      if (row.amount !== 0 && includesDay(period, row.date)) {
+        expenses += row.amount;
+        entries++;
+        categories.set(
+          row.category,
+          (categories.get(row.category) ?? 0) + row.amount,
+        );
       }
-      sales += f.revenue;
+    if (sold(d) && includesDay(period, d.sold)) {
       cost += f.cost;
-      count++;
+      if (d.purchase === null) missingCost++;
+      if (f.revenue === null) unknown++;
+      else {
+        sales += f.revenue;
+        count++;
+      }
     }
   }
-  const profit = sales - cost;
+  const profit = unknown || missingCost ? null : sales - cost;
   return {
     sales,
     cost,
@@ -332,8 +375,13 @@ export function balance(list: Device[], month = "") {
     capital,
     profit,
     unknown,
-    average: count ? Math.round(profit / count) : null,
-    roi: cost ? (profit / cost) * 100 : null,
+    missingCost,
+    missingPurchase,
+    missingCapital,
+    entries,
+    categories,
+    average: count && profit !== null ? Math.round(profit / count) : null,
+    roi: cost && profit !== null ? (profit / cost) * 100 : null,
   };
 }
 export const normalize = (s: string) =>

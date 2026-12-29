@@ -1,4 +1,4 @@
-# App-Workshop 0.5.2
+# App-Workshop 0.6.1
 
 PWA en français pour la réparation et la revente d’électroménager. React, TypeScript, Vite et IndexedDB. Aucun service distant requis.
 
@@ -27,7 +27,7 @@ Le bouton retour ramène à la recherche, aux filtres et à la position précéd
 
 Le crayon ouvre l’édition. Les ajouts, changements de photo et contrôles cochés sont à valider avec **Enregistrer**. **Annuler** permet d’abandonner le brouillon. En consultation, la pastille de statut agit directement sur le dossier. Le menu à trois points donne accès à l’archivage, à la restauration et à la suppression définitive avec confirmation.
 
-La mise à jour 0.5.2 réutilise la base et les dossiers existants sans import initial. Ne pas réimporter les données pour mettre à jour l’application. Les sauvegardes 0.2.1 restent lisibles. Les nouveaux champs facultatifs ne sont pas destinés à une restauration dans une ancienne version de Workshop.
+La mise à jour 0.6.1 réutilise la base et les dossiers existants sans import initial. Ne pas réimporter les données pour mettre à jour l’application. Les sauvegardes 0.2.1 restent lisibles. Les nouveaux champs facultatifs ne sont pas destinés à une restauration dans une ancienne version de Workshop.
 
 ## Sauvegarde et import privés
 
@@ -116,3 +116,13 @@ Pendant la prévisualisation de production, lancer aussi `node parts-test.mjs` e
 - Pour mettre à jour, exporter le JSON depuis la PWA utilisée, ouvrir en ligne puis fermer tous les onglets Workshop et relancer. Ne pas effacer les données du site. Les fichiers v3 incluent aussi les fournisseurs personnalisés et le journal de suivi.
 
 Pour les tests de coordination, lancer `node workflow-test.mjs` pendant la prévisualisation. Voir le [rapport technique et le parcours de validation iPhone](RAPPORT-052.md).
+
+## Workshop Analytics 0.6.1
+
+Depuis Résumé, toucher **Workshop Analytics** dans la carte financière pour reprendre la période affichée. Dans Plus, la même entrée ouvre tout l’historique. Choisir Mois, Année, Historique ou Dates. Les bornes d’un intervalle personnalisé sont incluses. Toucher une barre pour lire les montants du mois. Les graphiques montrent six ou douze mois, avec douze mois pour une année. En vue historique, ils se terminent au dernier mouvement daté. Les indicateurs et la répartition couvrent toute la période demandée.
+
+La marge et le ROI suivent la vente. Les barres de flux suivent les dates enregistrées pour les achats, les dépenses et les ventes. Un remboursement déjà déduit sur une ligne réduit son montant à sa date d’origine. Ce modèle ne reconstitue pas de relevé bancaire. Les frais de vente sont imputés au mois de vente. Une facture groupée Pièces et livraison reste groupée.
+
+Le capital et les données à compléter concernent toujours l’ensemble de l’atelier. Un tiret indique un montant incomplet ou un ratio indéfini. En cas de coût inconnu, consulter les montants connus et ouvrir la fiche pour la compléter. Saisir zéro uniquement si un achat était réellement gratuit. Les pièces hors dossier ou sans liaison financière restent hors du bilan des appareils. Dans Parts, rattacher une pièce déjà payée à la dépense existante.
+
+Lancer `node analytics-test.mjs` pendant la prévisualisation de production. Voir le [rapport Analytics](RAPPORT-061.md).

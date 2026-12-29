@@ -24,6 +24,7 @@ import { statuses, type Device } from "./data";
 import type { ReactNode } from "react";
 export function Dashboard({
   initialGlobal,
+  analytics,
   devices,
   isDemo,
   go,
@@ -32,6 +33,7 @@ export function Dashboard({
   rows,
 }: {
   initialGlobal: boolean;
+  analytics: (period: string) => void;
   devices: Device[];
   isDemo: boolean;
   go: (page: number, status?: string) => void;
@@ -50,9 +52,6 @@ export function Dashboard({
   const period =
     date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0");
   const b = balance(devices, global ? "" : period);
-  const example = isDemo && (global || !offset);
-  const sales = example ? 245000 : b.sales,
-    cost = example ? 117000 : b.expenses;
   const repairs = devices.filter(underway);
   const [stock, setStock] = useState<Part[]>([]);
   useEffect(() => {
@@ -134,7 +133,7 @@ export function Dashboard({
       <section className="finance">
         <div>
           <span>{global ? "Bénéfice réalisé" : "Bénéfice du mois"}</span>
-          <strong>{money(example ? sales - cost : b.profit)}</strong>
+          <strong>{money(b.profit)}</strong>
           <div className="totals">
             {[ArrowUpRight, ArrowDownLeft].map((Icon, i) => (
               <div key={i}>
@@ -142,81 +141,41 @@ export function Dashboard({
                   <Icon size={18} />
                   {i ? "Dépenses" : "Ventes"}
                 </span>
-                <b>{money(i ? cost : sales)}</b>
+                <b>
+                  {money(
+                    i
+                      ? b.missingPurchase
+                        ? null
+                        : b.expenses
+                      : b.unknown
+                        ? null
+                        : b.sales,
+                  )}
+                </b>
               </div>
             ))}
           </div>
         </div>
-        {example ? (
-          <div className="chart" aria-label="Évolution du bénéfice net">
-            <svg
-              viewBox="0 0 600 130"
-              preserveAspectRatio="none"
-              aria-hidden="true"
-            >
-              <defs>
-                <linearGradient id="shade" x2="0" y2="1">
-                  <stop stopColor="currentColor" stopOpacity=".33" />
-                  <stop offset="1" stopColor="currentColor" stopOpacity="0" />
-                </linearGradient>
-              </defs>
-              {[10, 46, 82, 118].map((y) => (
-                <path
-                  key={y}
-                  d={"M0 " + y + "h600"}
-                  stroke="#B8DCE2"
-                  opacity=".18"
-                  strokeDasharray="4 5"
-                />
-              ))}
-              {sales ? (
-                <>
-                  <path
-                    id="curve"
-                    d="M0 114 C30 114 42 88 68 93 S100 108 130 87 S170 78 193 68 S220 42 255 58 S300 84 342 55 S380 49 409 41 S436 18 470 33 S502 53 531 34 S560 29 590 10"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="3"
-                    vectorEffect="non-scaling-stroke"
-                  />
-                  <path
-                    d="M0 114 C30 114 42 88 68 93 S100 108 130 87 S170 78 193 68 S220 42 255 58 S300 84 342 55 S380 49 409 41 S436 18 470 33 S502 53 531 34 S560 29 590 10 V130H0Z"
-                    fill="url(#shade)"
-                  />
-                </>
-              ) : (
-                <path d="M0 118H600" stroke="currentColor" />
-              )}
-            </svg>
-            {sales > 0 && <i />}
-            <div className="line">
-              {[
-                "01",
-                "07",
-                "14",
-                "21",
-                new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate(),
-              ].map((d) => (
-                <small key={d}>{d}</small>
-              ))}
+        <div className="stats">
+          {Object.entries({
+            "Capital actuel": money(b.missingCapital ? null : b.capital),
+            "Ventes chiffrées": b.count,
+            "Coût des ventes": money(b.missingCost ? null : b.cost),
+            "Bénéfice moyen": money(b.average),
+            "ROI des ventes": percent(b.roi),
+          }).map(([k, v]) => (
+            <div key={k}>
+              <small>{k}</small>
+              <b>{v}</b>
             </div>
-          </div>
-        ) : (
-          <div className="stats">
-            {Object.entries({
-              "Capital actuel": money(b.capital),
-              "Ventes chiffrées": b.count,
-              "Coût des ventes": money(b.cost),
-              "Bénéfice moyen": money(b.average),
-              "ROI global": percent(b.roi),
-            }).map(([k, v]) => (
-              <div key={k}>
-                <small>{k}</small>
-                <b>{v}</b>
-              </div>
-            ))}
-          </div>
-        )}
+          ))}
+        </div>
+        <button
+          className="analyticsLink"
+          onClick={() => analytics(global ? "" : period)}
+        >
+          Workshop Analytics <ChevronRight size={18} />
+        </button>
       </section>
       {!isDemo && (
         <details>
@@ -227,7 +186,7 @@ export function Dashboard({
             dans l’historique global. Le capital et les statuts indiquent la
             situation actuelle.{" "}
             {b.unknown > 0 &&
-              b.unknown + " vente(s) sans montant exclue(s) du résultat."}
+              b.unknown + " vente(s) sans montant. Résultat incomplet."}
           </p>
         </details>
       )}

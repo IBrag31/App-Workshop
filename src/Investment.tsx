@@ -1,4 +1,4 @@
-import { finance, money, pending, type Device } from "./model";
+import { finance, money, payments, type Device } from "./model";
 import { Result } from "./Garage";
 import { percent, sold } from "./model";
 export const duration = (minutes: number | null) =>
@@ -13,14 +13,14 @@ export const euros = (n: number | null | undefined) =>
 export function Investment({ d }: { d: Device }) {
   const { cost, forecast } = finance(d);
   const sums = new Map<string, number>();
-  if (!pending(d)) {
-    if (sold(d) && d.flow?.fee) sums.set("Frais de vente", d.flow.fee);
-    if (d.purchase !== null) sums.set("Achat", d.purchase);
-    for (const e of d.expenses) {
-      if (e.forecast) continue;
-      const label = e.category === "Pièces détachées" ? "Pièces" : e.category;
-      sums.set(label, (sums.get(label) ?? 0) + (e.amount ?? 0));
-    }
+  for (const { category, amount } of payments(d)) {
+    const label =
+      category === "Acquisition"
+        ? "Achat"
+        : category === "Pièces détachées"
+          ? "Pièces"
+          : category;
+    sums.set(label, (sums.get(label) ?? 0) + amount);
   }
   const colors = [
     "var(--gold)",
@@ -53,8 +53,8 @@ export function Investment({ d }: { d: Device }) {
         }}
       >
         <div>
-          <small>Total réel</small>
-          <b>{euros(cost)}</b>
+          <small>{d.purchase === null ? "Coûts connus" : "Total réel"}</small>
+          <b>{euros(d.purchase === null && !cost ? null : cost)}</b>
         </div>
       </div>
       <div>

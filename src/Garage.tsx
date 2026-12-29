@@ -51,8 +51,14 @@ export function investment(d: Device) {
   return pending(d)
     ? { label: "Achat envisagé", value: d.purchase }
     : sold(d)
-      ? { label: "Coût total", value: f.cost }
-      : { label: "Capital engagé", value: f.capital };
+      ? {
+          label: d.purchase === null ? "Coûts connus" : "Coût total",
+          value: d.purchase === null && !f.cost ? null : f.cost,
+        }
+      : {
+          label: d.purchase === null ? "Capital connu" : "Capital engagé",
+          value: d.purchase === null && !f.capital ? null : f.capital,
+        };
 }
 export function Rows({
   list,

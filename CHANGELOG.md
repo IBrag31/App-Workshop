@@ -1,5 +1,13 @@
 # Journal de Workshop
 
+## 0.6.1 · Workshop Analytics
+
+- Analyse mensuelle, annuelle, globale ou personnalisée depuis Résumé et Plus.
+- Graphiques interactifs des bénéfices, des flux datés et de la répartition des dépenses.
+- Capital actuel, potentiel et accès aux dossiers incomplets.
+- Calculs partagés, distinction entre achat gratuit et inconnu, suppression des chiffres fixes du Résumé de démonstration.
+- Aucun changement de schéma IndexedDB ni du format de sauvegarde.
+
 ## 0.5.2 · Smart Workflow
 
 - Attente de pièces indépendante du statut, réservation du stock et suivi des livraisons.

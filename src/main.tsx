@@ -1,3 +1,4 @@
+import { Analytics } from "./Analytics";
 import { Suppliers } from "./Suppliers";
 import "./workflow.css";
 import { createRoot } from "react-dom/client";
@@ -35,7 +36,7 @@ import "./sheet.css";
 import { Parts } from "./Parts";
 const tabs = ["Résumé", "Garage", "Scanner", "Simuler", "Plus"];
 const menu = [
-  "Statistiques financières",
+  "Workshop Analytics",
   "Pièces détachées",
   "Fournisseurs",
   "Historique des ventes",
@@ -56,6 +57,11 @@ function App() {
     [error, fail] = useState("");
   const [incoming, stage] = useState<Attachment>();
   const devices = isDemo ? demo : real;
+  const [analysis, analyze] = useState<string>();
+  function analytics(period: string) {
+    analyze(period);
+    window.scrollTo(0, 0);
+  }
   function unavailable() {
     fail(
       "Stockage local indisponible. Vérifiez les autorisations du navigateur.",
@@ -152,7 +158,28 @@ function App() {
   if (!ready) return <main>{error || "Workshop…"}</main>;
   return (
     <>
-      <div hidden={sheet || modal === menu[1] || modal === menu[2]}>
+      {analysis !== undefined && (
+        <div hidden={sheet}>
+          <Analytics
+            devices={devices}
+            initial={analysis}
+            demo={isDemo}
+            open={open}
+            back={() => {
+              analyze(undefined);
+              window.scrollTo(0, 0);
+            }}
+          />
+        </div>
+      )}
+      <div
+        hidden={
+          analysis !== undefined ||
+          sheet ||
+          modal === menu[1] ||
+          modal === menu[2]
+        }
+      >
         <main>
           <header className={page === 2 ? "line visionHeader" : "line"}>
             <h1>
@@ -185,6 +212,7 @@ function App() {
           {error && <p role="alert">{error}</p>}
           {page === 0 && (
             <Dashboard
+              analytics={analytics}
               {...{ devices, isDemo, go, rows }}
               initialGlobal={filter === "global"}
               add={create}
@@ -232,7 +260,7 @@ function App() {
                   key={i}
                   onClick={() =>
                     i === 0
-                      ? go(0, "global")
+                      ? analytics("")
                       : i === 3
                         ? go(1, statuses[8])
                         : (show(
@@ -329,7 +357,7 @@ function App() {
                 <button className="primary" onClick={() => switchMode(!isDemo)}>
                   {isDemo ? "Ouvrir mon atelier" : "Afficher la démonstration"}
                 </button>
-                <p>Workshop · 0.5.2</p>
+                <p>Workshop · 0.6.1</p>
               </>
             ) : modal === menu[5] ? (
               <Transfer devices={real} done={refresh} />

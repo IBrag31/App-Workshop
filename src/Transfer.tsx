@@ -484,7 +484,7 @@ export function StorageInfo() {
         width="90"
         alt="Workshop"
       />
-      <small>Version 0.5.2</small>
+      <small>Version 0.6.1</small>
       <p>{info}</p>
     </footer>
   );
