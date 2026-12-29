@@ -1,5 +1,13 @@
 # Journal de Workshop
 
+## 0.6.2 · Garage et pièces
+
+- Garage actif et Archives distincts, classement des ventes à la lecture sans réécriture.
+- Provenance détaillée, état initial et filtres optionnels.
+- Fournisseurs du répertoire, Amazon et ajout facultatif depuis Parts.
+- Paiement indépendant de la commande et de la réception. Correction des dates depuis Analytics et Parts sur la même dépense.
+- Aucun changement de version IndexedDB. Sauvegardes JSON v3 enrichies de champs facultatifs.
+
 ## 0.6.1 · Workshop Analytics
 
 - Analyse mensuelle, annuelle, globale ou personnalisée depuis Résumé et Plus.

@@ -1,3 +1,4 @@
+import { sources, conditions } from "./model";
 import { Recap, CancelSale, Timeline } from "./Workflow";
 import {
   primary,
@@ -122,6 +123,8 @@ const blocks = {
   ],
 } as const;
 const options: Record<string, readonly string[]> = {
+  source: sources,
+  condition: conditions,
   state: ["Nécessaire", "Commandée", "Reçue"],
   category: [
     "Pièces détachées",
@@ -141,6 +144,9 @@ const amounts = [
   "original",
 ];
 type Values = Record<string, unknown>;
+function strGrade(value: unknown) {
+  return conditions.indexOf(String(value));
+}
 function Field({
   name,
   label,
@@ -160,7 +166,10 @@ function Field({
   const [raw, set] = useState<string>();
   if (!edit)
     return (
-      <div className={"datum datum-" + name}>
+      <div
+        className={"datum datum-" + name}
+        data-grade={name === "condition" ? strGrade(value) : undefined}
+      >
         <small>{label}</small>
         {value == null ? (
           <span>—</span>
@@ -205,11 +214,19 @@ function Field({
         <select
           name={name}
           value={str}
-          onChange={(e) => change(e.target.value)}
+          data-grade={name === "condition" ? strGrade(str) : undefined}
+          onChange={(e) => change(e.target.value || null)}
         >
-          {Array.from(new Set([...options[name], str])).map((o) => (
-            <option key={o}>{o}</option>
-          ))}
+          {["source", "condition"].includes(name) && (
+            <option value="">
+              {name === "source" ? "Non renseignée" : "Non renseigné"}
+            </option>
+          )}
+          {Array.from(new Set([...options[name], str]))
+            .filter(Boolean)
+            .map((o) => (
+              <option key={o}>{o}</option>
+            ))}
         </select>
       ) : [
           "notes",
@@ -490,8 +507,9 @@ export function Sheet({
                 <div>
                   <b>{e.title || e.category}</b>
                   <small>
-                    {e.forecast ? "Prévisionnelle" : "Réelle"} · Modifier dans
-                    Pièces nécessaires
+                    {e.forecast ? "Prévisionnelle" : "Réelle"} ·{" "}
+                    {e.date?.split("-").reverse().join("/") || "Sans date"} ·
+                    Modifier dans Pièces nécessaires
                   </small>
                 </div>
                 <b>{euros(e.amount)}</b>
@@ -738,6 +756,7 @@ export function Sheet({
   const closing: Device = {
     ...d,
     status: "Vendu",
+    previous: null,
     sale,
     sold: date,
     flow: {
@@ -837,7 +856,7 @@ export function Sheet({
               onClick={() => popup("status")}
             >
               {labelStatus(d.status)}
-              {!readonly && !archived && <ChevronDown size={16} />}
+              {!readonly && !archived && !sold(d) && <ChevronDown size={16} />}
             </button>
           )}
         </div>
@@ -987,7 +1006,8 @@ export function Sheet({
               fields({
                 acquired: "Date d’achat",
                 source: "Provenance",
-                condition: "État général",
+                sourceDetail: "Précisions sur la provenance",
+                condition: "État général à l’acquisition",
               }),
             )}
             {card("notes", "Notes complémentaires", fields({ notes: "Notes" }))}
@@ -1144,9 +1164,15 @@ export function Sheet({
                   </p>
                 )}
                 <Returns d={d} />
+                {edit && sold(d) && (
+                  <small>
+                    Terminez la modification de la fiche pour accéder à «
+                    Modifier la vente ».
+                  </small>
+                )}
                 {!edit &&
                   !readonly &&
-                  !archived &&
+                  (!archived || sold(d)) &&
                   !pending(d) &&
                   d.status !== statuses[3] && (
                     <>
@@ -1220,34 +1246,36 @@ export function Sheet({
                 <Circle />
                 Changer le statut
               </button>
-              <button
-                onClick={() => {
-                  popup(null);
-                  persist(
-                    archived
-                      ? { ...d, previous: null, status: d.previous! }
-                      : { ...d, previous: d.status, status: "Archivé" },
-                  );
-                }}
-              >
-                {archived ? (
-                  <>
-                    <ArchiveRestore />
-                    Restaurer
-                  </>
-                ) : (
-                  <>
-                    <Archive />
-                    Archiver
-                  </>
-                )}
-              </button>
+              {!sold(d) && (
+                <button
+                  onClick={() => {
+                    popup(null);
+                    persist(
+                      archived
+                        ? { ...d, previous: null, status: d.previous! }
+                        : { ...d, previous: d.status, status: "Archivé" },
+                    );
+                  }}
+                >
+                  {archived ? (
+                    <>
+                      <ArchiveRestore />
+                      Restaurer
+                    </>
+                  ) : (
+                    <>
+                      <Archive />
+                      Archiver
+                    </>
+                  )}
+                </button>
+              )}
               <button
                 className="loss"
                 onClick={() => {
                   if (
                     confirm(
-                      "Supprimer définitivement cette fiche, ses dépenses, ses pièces associées et toutes ses photos ?",
+                      "Supprimer définitivement cette fiche, sa vente éventuelle, ses dépenses, pièces, documents, photos et historiques ? Cette action est irréversible et modifiera les statistiques.",
                     )
                   ) {
                     popup(null);

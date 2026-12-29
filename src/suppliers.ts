@@ -39,6 +39,8 @@ export function owns(s: Supplier, name: string | null) {
 }
 export function roster(custom: Supplier[], parts: Part[]) {
   const all = [...defaults, ...custom];
+  if (!all.some((s) => owns(s, "Amazon")))
+    all.push(supplier("Amazon", "https://www.amazon.fr/", "amazon"));
   for (const p of parts)
     if (p.supplier && !all.some((s) => owns(s, p.supplier)))
       all.push(supplier(p.supplier, "", "legacy-" + normalize(p.supplier)));

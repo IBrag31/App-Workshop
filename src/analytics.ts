@@ -30,11 +30,15 @@ export function portfolio(devices: Device[]) {
         if (!d.sold) reasons.push("Date de vente");
         if (d.sale === null) reasons.push("Prix de vente");
       } else if (d.estimate === null) reasons.push("Prix estimé");
-      if (d.expenses.some((e) => !e.forecast && !e.date))
-        reasons.push("Date de dépense");
-      return { d, reasons };
+      const missing = d.expenses
+        .filter((e) => !e.forecast && !e.date)
+        .map((expense) => ({
+          expense,
+          part: d.parts.find((p) => p.expenseId === expense.id),
+        }));
+      return { d, reasons, missing };
     })
-    .filter((x) => x.reasons.length);
+    .filter((x) => x.reasons.length || x.missing.length);
   const sum = (values: (number | null)[]) =>
     values.some((v) => v === null)
       ? null

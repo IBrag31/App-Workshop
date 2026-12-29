@@ -123,7 +123,9 @@ async function load(file: File) {
       for (const d of parsed.devices ?? [])
         if (
           Object.keys(schema.shape).some(
-            (k) => k !== "identifiers" && k !== "flow" && !Object.hasOwn(d, k),
+            (k) =>
+              !["identifiers", "flow", "sourceDetail"].includes(k) &&
+              !Object.hasOwn(d, k),
           )
         )
           throw Error("Sauvegarde incomplète");
@@ -484,7 +486,7 @@ export function StorageInfo() {
         width="90"
         alt="Workshop"
       />
-      <small>Version 0.6.1</small>
+      <small>Version 0.6.2</small>
       <p>{info}</p>
     </footer>
   );

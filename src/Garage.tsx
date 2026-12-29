@@ -1,6 +1,9 @@
+import { inArchives, sources, conditions } from "./model";
 import { matchesStatus, labelStatus, waiting } from "./model";
 import { useState, useEffect, useRef } from "react";
 import {
+  Archive,
+  ChevronLeft,
   WashingMachine,
   Refrigerator,
   Heater,
@@ -94,6 +97,12 @@ export function Rows({
                 <b className={"tone t" + statuses.indexOf(d.status)}>
                   {labelStatus(d.status)}
                 </b>
+                {inArchives(d) && (
+                  <small>
+                    Achat · {d.purchase === null ? "—" : money(d.purchase)} ·
+                    Vente · {d.sale === null ? "—" : money(d.sale)}
+                  </small>
+                )}
                 {sold(d) && (
                   <small>
                     Vente ·{" "}
@@ -137,7 +146,7 @@ export function Rows({
   );
 }
 export function Garage({
-  devices,
+  devices: all,
   filter,
   change,
   open,
@@ -147,6 +156,10 @@ export function Garage({
   change: (s: string) => void;
   open: (d: Device) => void;
 }) {
+  const archives = ["Archivé", "Vendu"].includes(filter);
+  const devices = all.filter((d) => inArchives(d) === archives);
+  const [source, setSource] = useState(""),
+    [condition, setCondition] = useState("");
   const [query, search] = useState(""),
     [brand, setBrand] = useState(""),
     [type, setType] = useState(""),
@@ -169,13 +182,15 @@ export function Garage({
         ? finance(d).capital
         : sort === "Rentabilité"
           ? finance(d).roi
-          : filter === "Vendu"
+          : archives
             ? d.sold
             : d.acquired || d.created;
   const list = devices
     .filter(
       (d) =>
         matchesStatus(d, filter) &&
+        (!source || source === (d.source || "Non renseignée")) &&
+        (!condition || condition === (d.condition || "Non renseigné")) &&
         (!brand || brand === d.brand) &&
         (!type || type === d.type) &&
         normalize(
@@ -187,6 +202,7 @@ export function Garage({
             d.technical,
             d.serial,
             d.maker,
+            d.sourceDetail,
             ...Object.values(d.identifiers ?? {}),
             d.id,
           ].join(" "),
@@ -207,6 +223,34 @@ export function Garage({
     });
   return (
     <>
+      <div className="line archiveBar">
+        <h2>
+          {archives ? "Archives" : "Garage actif"} · {devices.length}
+        </h2>
+        <button
+          className="link"
+          onClick={() => {
+            search("");
+            setBrand("");
+            setType("");
+            setSource("");
+            setCondition("");
+            change(archives ? "" : "Archivé");
+          }}
+        >
+          {archives ? (
+            <>
+              <ChevronLeft size={18} />
+              Garage actif
+            </>
+          ) : (
+            <>
+              <Archive size={18} />
+              Archives
+            </>
+          )}
+        </button>
+      </div>
       <label className="search">
         <Search />
         <input
@@ -223,10 +267,17 @@ export function Garage({
           if (!e.deltaX) e.currentTarget.scrollLeft += e.deltaY;
         }}
       >
-        {["", "En cours", ...statuses].map((s) => (
+        {(archives
+          ? ["Archivé", "Vendu"]
+          : ["", "En cours", ...statuses.slice(0, 8)]
+        ).map((s) => (
           <button key={s} aria-pressed={filter === s} onClick={() => change(s)}>
-            {s === statuses[3] ? s : labelStatus(s) || "Tous"} ·{" "}
-            {devices.filter((d) => matchesStatus(d, s)).length}
+            {s === "Archivé"
+              ? "Toutes"
+              : s === statuses[3]
+                ? s
+                : labelStatus(s) || "Tous"}{" "}
+            · {devices.filter((d) => matchesStatus(d, s)).length}
           </button>
         ))}
       </div>
@@ -260,6 +311,32 @@ export function Garage({
           {dir === 1 ? "↑" : "↓"}
         </button>
       </div>
+      <details className="moreFilters">
+        <summary>
+          Provenance et état {source || condition ? "· Filtré" : ""}
+        </summary>
+        {(["source", "condition"] as const).map((k, i) => (
+          <label key={k}>
+            {i ? "État général" : "Provenance"}
+            <select
+              aria-label={i ? "État général" : "Provenance"}
+              value={i ? condition : source}
+              onChange={(e) => (i ? setCondition : setSource)(e.target.value)}
+            >
+              <option value="">Tous</option>
+              {[
+                ...new Set([
+                  ...(i ? conditions : sources),
+                  i ? "Non renseigné" : "Non renseignée",
+                  ...devices.map((d) => d[k]).filter(Boolean),
+                ]),
+              ].map((v) => (
+                <option key={v}>{v}</option>
+              ))}
+            </select>
+          </label>
+        ))}
+      </details>
       <Rows list={list} open={open} />
     </>
   );

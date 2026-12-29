@@ -43,7 +43,9 @@ export function Suppliers({ back }: { back: () => void }) {
     .filter((e) => selected && owns(selected, e.part.supplier))
     .sort((a, b) => (b.part.ordered ?? "").localeCompare(a.part.ordered ?? ""));
   const stats = supplierStats(orders.map((o) => o.part));
-  const preset = defaults.some((s) => s.id === draft?.id);
+  const preset =
+    defaults.some((s) => s.id === draft?.id) ||
+    (draft?.id === "amazon" && !custom.some((s) => s.id === "amazon"));
   async function save(s: Supplier) {
     try {
       const clean = supplierSchema.parse({

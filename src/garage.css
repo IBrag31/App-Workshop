@@ -352,3 +352,78 @@ select {
   padding: 12px;
   resize: vertical;
 }
+.archiveBar {
+  margin: 12px 0;
+  flex-wrap: wrap;
+}
+.archiveBar h2 {
+  margin: 0;
+  font-size: 17px;
+}
+.archiveBar .link,
+.dateFix summary {
+  color: var(--gold);
+  min-height: 44px;
+}
+.moreFilters {
+  margin: 8px 0 16px;
+}
+.moreFilters summary {
+  color: var(--ice);
+  padding: 12px 0;
+}
+.moreFilters label {
+  display: block;
+  color: var(--ice);
+  margin: 8px 0;
+}
+.moreFilters select {
+  width: 100%;
+  margin-top: 5px;
+  min-height: 44px;
+  padding: 8px;
+  border-radius: 14px;
+  border: 0;
+  background: var(--card);
+  color: var(--white);
+}
+.sheet [data-grade="0"],
+.sheet [data-grade="1"] {
+  color: var(--gain);
+}
+.sheet [data-grade="2"] {
+  color: var(--loss);
+}
+.sheet [data-grade="3"] {
+  color: var(--gold);
+}
+.dateFix summary {
+  padding: 12px 0;
+  cursor: pointer;
+}
+.dateFix input,
+.dateFix button {
+  margin: 8px 0;
+  width: 100%;
+  min-height: 44px;
+}
+.dateFix .primary {
+  border-radius: 18px;
+  background: var(--gold);
+  color: var(--bg);
+}
+.expenseGap {
+  padding: 12px;
+  background: var(--bg);
+  border-radius: 16px;
+  margin: 6px 0 14px;
+}
+.gapItem {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.parts .partNeed input[type="checkbox"] {
+  width: 24px;
+  min-height: 24px;
+  accent-color: var(--gold);
+}

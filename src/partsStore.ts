@@ -1,4 +1,10 @@
-import { type Supplier } from "./suppliers";
+import {
+  type Supplier,
+  supplier,
+  checkDirectory,
+  roster,
+  owns,
+} from "./suppliers";
 import { db, hydrate } from "./data";
 import {
   type Part,
@@ -47,6 +53,7 @@ export async function persistPart(
   owner: Device | undefined,
   link: string,
   remove = false,
+  registerSupplier = false,
 ) {
   const p = checkPart(partSchema.parse(value));
   const source = old?.owner;
@@ -103,12 +110,16 @@ export async function persistPart(
           amount,
           forecast: p.forecast,
           title: p.name,
-          date: p.ordered,
+          date: p.paid ?? null,
         });
       } else {
         if (!existing || d.parts.some((x) => x.expenseId === link))
           throw Error("Cette dépense est déjà associée ou indisponible.");
         p.expenseId = existing.id;
+        if (p.paid !== undefined && existing.date !== p.paid)
+          d.expenses = d.expenses.map((e) =>
+            e.id === link ? { ...e, date: p.paid ?? null } : e,
+          );
         if (existing.amount !== amount || existing.forecast !== p.forecast) {
           if (
             !confirm(
@@ -144,6 +155,8 @@ export async function persistPart(
         }
       }
     }
+    // La dépense liée reste la seule source de sa date de paiement.
+    if (p.expenseId) delete p.paid;
     const prior = old?.part;
     if (
       prior?.expenseId &&
@@ -186,7 +199,10 @@ export async function persistPart(
     }
   }
   for (const d of changed.values()) validate(d);
-  const tx = (await db).transaction(["parts", "devices"], "readwrite");
+  const tx = (await db).transaction(
+    ["parts", "devices", "preferences"],
+    "readwrite",
+  );
   const store = tx.objectStore("parts"),
     devices = tx.objectStore("devices");
   const saved = await store.get(p.id);
@@ -219,10 +235,20 @@ export async function persistPart(
         );
     }
   }
+  const prefs = tx.objectStore("preferences");
+  let directory: Supplier[] | undefined;
+  if (!remove && p.supplier) {
+    const list: Supplier[] = (await prefs.get("suppliers"))?.value ?? [];
+    const known = roster(list, []).find((s) => owns(s, p.supplier));
+    if (known && old?.part.supplier !== p.supplier) p.supplier = known.name;
+    if (!known && registerSupplier)
+      directory = checkDirectory([...list, supplier(p.supplier)]);
+  }
   // Toutes les validations précèdent la première écriture.
   const writes: Promise<unknown>[] = [...changed.values()].map((d) =>
     devices.put(d),
   );
+  if (directory) writes.push(prefs.put({ id: "suppliers", value: directory }));
   if (!remove && !owner) writes.push(store.put(p));
   else if (saved) writes.push(store.delete(p.id));
   await Promise.all([...writes, tx.done]);

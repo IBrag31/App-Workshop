@@ -1,4 +1,4 @@
-# App-Workshop 0.6.1
+# App-Workshop 0.6.2
 
 PWA en français pour la réparation et la revente d’électroménager. React, TypeScript, Vite et IndexedDB. Aucun service distant requis.
 
@@ -27,7 +27,7 @@ Le bouton retour ramène à la recherche, aux filtres et à la position précéd
 
 Le crayon ouvre l’édition. Les ajouts, changements de photo et contrôles cochés sont à valider avec **Enregistrer**. **Annuler** permet d’abandonner le brouillon. En consultation, la pastille de statut agit directement sur le dossier. Le menu à trois points donne accès à l’archivage, à la restauration et à la suppression définitive avec confirmation.
 
-La mise à jour 0.6.1 réutilise la base et les dossiers existants sans import initial. Ne pas réimporter les données pour mettre à jour l’application. Les sauvegardes 0.2.1 restent lisibles. Les nouveaux champs facultatifs ne sont pas destinés à une restauration dans une ancienne version de Workshop.
+La mise à jour 0.6.2 réutilise la base et les dossiers existants sans import initial. Ne pas réimporter les données pour mettre à jour l’application. Les sauvegardes 0.2.1 restent lisibles. Les nouveaux champs facultatifs ne sont pas destinés à une restauration dans une ancienne version de Workshop.
 
 ## Sauvegarde et import privés
 
@@ -126,3 +126,14 @@ La marge et le ROI suivent la vente. Les barres de flux suivent les dates enregi
 Le capital et les données à compléter concernent toujours l’ensemble de l’atelier. Un tiret indique un montant incomplet ou un ratio indéfini. En cas de coût inconnu, consulter les montants connus et ouvrir la fiche pour la compléter. Saisir zéro uniquement si un achat était réellement gratuit. Les pièces hors dossier ou sans liaison financière restent hors du bilan des appareils. Dans Parts, rattacher une pièce déjà payée à la dépense existante.
 
 Lancer `node analytics-test.mjs` pendant la prévisualisation de production. Voir le [rapport Analytics](RAPPORT-061.md).
+
+## Garage et pièces 0.6.2 · Mission 06.1.1
+
+- **Garage → Archives** et **Plus → Archives** ouvrent les ventes et les dossiers archivés manuellement. Le filtre Vendu limite la liste aux ventes. Une ancienne vente sans date reste visible. Une simple modification de la fiche ne la remet pas en activité.
+- **Archives → fiche → Finances → Revente** permet de modifier la vente en consultation. Si le crayon est actif, terminer la modification d’abord. Pour remettre un appareil vendu en activité, choisir Annuler la vente et confirmer le statut à restaurer. Le Garage actif est accessible avec le bouton de retour de la liste des Archives.
+- **Identité → Acquisition** propose la provenance, un complément libre et l’état initial. Les anciennes descriptions sont conservées comme choix. Déplier Provenance et état dans le Garage pour filtrer les dossiers.
+- **Pièces détachées → fiche pièce → Fournisseur** permet de sélectionner un fournisseur ou de saisir un autre nom. Cocher Ajouter au répertoire pour le proposer lors des commandes suivantes. Un nom déjà connu est réutilisé.
+- **Date de paiement** est indépendante de la commande et de la réception. Dans la pièce, vérifier la dépense liée avant toute correction. Si elle existe déjà, sélectionner cette ligne. Ne pas créer une nouvelle dépense pour corriger une date. Reprendre la date de commande uniquement si elle correspond au paiement, puis enregistrer.
+- **Workshop Analytics → Données à compléter** permet de renseigner la date manquante directement pour la dépense identifiée. Vérifier la désignation, le fournisseur et le montant puis choisir Enregistrer la date. Les dates d’achat et les dates de vente avec montant connu sont aussi accessibles. Si la date reste inconnue, laisser la ligne en attente.
+
+Voir le [rapport technique de la mission](RAPPORT-0611.md).

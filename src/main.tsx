@@ -14,6 +14,7 @@ import {
   Plus,
   ChevronRight,
   ChartColumn,
+  Archive,
   Truck,
   History,
   BookOpen,
@@ -43,6 +44,7 @@ const menu = [
   "Base de connaissances",
   "Sauvegardes",
   "Paramètres",
+  "Archives",
 ];
 const add = "Ajouter un appareil",
   settings = menu[6];
@@ -161,6 +163,11 @@ function App() {
       {analysis !== undefined && (
         <div hidden={sheet}>
           <Analytics
+            onChange={async (next, old) => {
+              if (isDemo) return;
+              await save(next, old);
+              setReal(await readDevices());
+            }}
             devices={devices}
             initial={analysis}
             demo={isDemo}
@@ -255,18 +262,23 @@ function App() {
                 BookOpen,
                 Database,
                 Settings,
+                Archive,
               ].map((Icon, i) => (
                 <button
                   key={i}
                   onClick={() =>
-                    i === 0
-                      ? analytics("")
-                      : i === 3
-                        ? go(1, statuses[8])
-                        : (show(
-                            (i === 2 || i === 5) && isDemo ? settings : menu[i],
-                          ),
-                          (i === 1 || i === 2) && window.scrollTo(0, 0))
+                    i === 7
+                      ? go(1, "Archivé")
+                      : i === 0
+                        ? analytics("")
+                        : i === 3
+                          ? go(1, statuses[8])
+                          : (show(
+                              (i === 2 || i === 5) && isDemo
+                                ? settings
+                                : menu[i],
+                            ),
+                            (i === 1 || i === 2) && window.scrollTo(0, 0))
                   }
                 >
                   <Icon />
@@ -357,7 +369,7 @@ function App() {
                 <button className="primary" onClick={() => switchMode(!isDemo)}>
                   {isDemo ? "Ouvrir mon atelier" : "Afficher la démonstration"}
                 </button>
-                <p>Workshop · 0.6.1</p>
+                <p>Workshop · 0.6.2</p>
               </>
             ) : modal === menu[5] ? (
               <Transfer devices={real} done={refresh} />

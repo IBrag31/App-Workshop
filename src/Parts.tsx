@@ -74,10 +74,7 @@ export function Parts({ back, device, focus, activate }: Props) {
         ),
       ]
     : [];
-  const supplierList = roster(
-    data?.suppliers ?? [],
-    entries.map((e) => e.part),
-  )
+  const supplierList = roster(data?.suppliers ?? [], [])
     .filter((s) => !s.archived)
     .map((s) => s.name);
   const all = device ? entries.filter((e) => !e.owner) : entries;
@@ -265,14 +262,24 @@ function Editor({
   back: () => void;
   done: () => Promise<void>;
 }) {
-  const [p, set] = useState<Part>(() => old?.part ?? blank()),
+  const [p, set] = useState<Part>(() =>
+      old?.part.expenseId
+        ? { ...old.part, paid: undefined }
+        : (old?.part ?? blank()),
+    ),
     [device, select] = useState(target?.id ?? old?.owner?.id ?? ""),
     [link, bind] = useState(old?.part.expenseId ?? ""),
     [dirty, mark] = useState(false),
     [busy, wait] = useState(false),
     [error, fail] = useState("");
+  const [other, customize] = useState(false),
+    [register, remember] = useState(false);
   const [combined, setCombined] = useState(old?.part.flat != null);
   const d = devices.find((v) => v.id === device);
+  const payment =
+    p.paid !== undefined
+      ? p.paid
+      : (d?.expenses.find((e) => e.id === link)?.date ?? null);
   function change(v: Partial<Part>) {
     set((prev) => ({ ...prev, ...v }));
     mark(true);
@@ -313,8 +320,18 @@ function Editor({
         )
       )
         return;
+      if (
+        payment &&
+        expense.date &&
+        expense.date !== payment &&
+        !confirm(
+          "Conserver la date de la dépense existante à la place de celle de la pièce ?",
+        )
+      )
+        return;
       if (total(p) === null || net(p) !== expense.amount) setCombined(true);
       change({
+        paid: expense.date ?? payment,
         forecast: expense.forecast,
         ...(total(p) === null || net(p) !== expense.amount
           ? {
@@ -327,6 +344,7 @@ function Editor({
           : {}),
       });
     }
+    if (!expense) change({ paid: payment });
     bind(id);
     mark(true);
   }
@@ -365,7 +383,18 @@ function Editor({
         )
       )
         return;
-      if (await persistPart(old, remove ? old!.part : p, d, link, remove))
+      if (!remove && other && !p.supplier?.trim())
+        throw Error("Indiquez le nom du fournisseur.");
+      if (
+        await persistPart(
+          old,
+          remove ? old!.part : p,
+          d,
+          link,
+          remove,
+          other && register,
+        )
+      )
         await done();
     } catch (err) {
       fail(
@@ -387,7 +416,7 @@ function Editor({
         <input
           name={k}
           type={type}
-          list={k === "supplier" ? "suppliers" : undefined}
+
           value={v}
           onChange={(e) =>
             change({ [k]: e.target.value || (k === "name" ? "" : null) })
@@ -519,6 +548,7 @@ function Editor({
                 name="device"
                 value={device}
                 onChange={(e) => {
+                  change({ paid: payment });
                   select(e.target.value);
                   bind("");
                   mark(true);
@@ -641,15 +671,89 @@ function Editor({
                 }}
               />
             </label>
-            {field("supplier", "Fournisseur")}
-            <datalist id="suppliers">
-              {supplierList.map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </datalist>
+            <label>
+              Fournisseur
+              <select
+                name="supplier"
+                value={other ? "__other" : (p.supplier ?? "")}
+                onChange={(e) => {
+                  customize(e.target.value === "__other");
+                  remember(false);
+                  change({
+                    supplier:
+                      e.target.value === "__other"
+                        ? null
+                        : e.target.value || null,
+                  });
+                }}
+              >
+                <option value="">Non renseigné</option>
+                {[
+                  ...new Set([
+                    ...supplierList,
+                    ...(!other && p.supplier ? [p.supplier] : []),
+                  ]),
+                ].map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+                <option value="__other">Autre fournisseur</option>
+              </select>
+            </label>
+            {other && (
+              <>
+                <label>
+                  Nom du fournisseur
+                  <input
+                    name="supplierName"
+                    value={p.supplier ?? ""}
+                    onChange={(e) =>
+                      change({ supplier: e.target.value || null })
+                    }
+                  />
+                </label>
+                <label className="partNeed">
+                  <input
+                    type="checkbox"
+                    name="rememberSupplier"
+                    checked={register}
+                    onChange={(e) => remember(e.target.checked)}
+                  />
+                  Ajouter au répertoire
+                </label>
+              </>
+            )}
             {field("product", "Lien produit", "url")}
             {field("order", "Numéro de commande")}
             {field("ordered", "Date de commande", "date")}
+            <label>
+              Date de paiement
+              <input
+                name="paid"
+                type="date"
+                value={payment ?? ""}
+                onChange={(e) => change({ paid: e.target.value || null })}
+              />
+            </label>
+            {p.ordered && payment !== p.ordered && (
+              <button
+                type="button"
+                className="link"
+                onClick={() => {
+                  if (
+                    confirm(
+                      "Utiliser la date de commande comme date de paiement ?",
+                    )
+                  )
+                    change({ paid: p.ordered });
+                }}
+              >
+                Reprendre la date de commande
+              </button>
+            )}
+            <small>
+              La date seule ne crée aucune dépense. Vérifiez la liaison et la
+              nature dans Finances.
+            </small>
             {field("expected", "Livraison estimée", "date")}
             {field("arrived", "Réception réelle", "date")}
             {field("carrier", "Transporteur")}

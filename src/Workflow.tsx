@@ -106,6 +106,7 @@ export function CancelSale({
             save({
               ...d,
               status,
+              previous: null,
               sale: null,
               sold: null,
               flow: { ...workflow(d), fee: null, beforeSale: null },

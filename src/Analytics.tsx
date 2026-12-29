@@ -8,6 +8,9 @@ import {
   ClipboardList,
 } from "lucide-react";
 import {
+  schema,
+  validate,
+  changes,
   balance,
   finance,
   money,
@@ -134,7 +137,89 @@ function Bars({
     </section>
   );
 }
+type Update = (next: Device, old: Device) => Promise<void>;
+function DateFix({
+  d,
+  field,
+  expenseId,
+  ordered,
+  save,
+}: {
+  d: Device;
+  field: string;
+  expenseId?: string;
+  ordered?: string | null;
+  save: Update;
+}) {
+  const [date, choose] = useState(""),
+    [busy, setBusy] = useState(false),
+    [error, fail] = useState("");
+  const sale = field === "Date de vente";
+  async function apply() {
+    if (!date || busy) return;
+    if (
+      sale &&
+      !confirm("Confirmer cette date de vente sans modifier son montant ?")
+    )
+      return;
+    setBusy(true);
+    try {
+      const next = expenseId
+        ? {
+            ...d,
+            expenses: d.expenses.map((e) =>
+              e.id === expenseId ? { ...e, date } : e,
+            ),
+          }
+        : sale
+          ? { ...d, sold: date }
+          : { ...d, acquired: date };
+      await save(changes(d, validate(schema.parse(next))), d);
+    } catch (e) {
+      fail(
+        e instanceof Error && e.name !== "ZodError"
+          ? e.message
+          : "Vérifiez la date saisie.",
+      );
+      setBusy(false);
+    }
+  }
+  return (
+    <details className="dateFix">
+      <summary>Renseigner · {field}</summary>
+      <label>
+        {field}
+        <input
+          type="date"
+          name={expenseId ? "payment" : sale ? "sold" : "acquired"}
+          max={sale ? today() : undefined}
+          min={sale ? (d.acquired ?? undefined) : undefined}
+          value={date}
+          onChange={(e) => choose(e.target.value)}
+        />
+      </label>
+      {ordered && (
+        <button
+          className="link"
+          onClick={() => {
+            if (
+              confirm("Utiliser la date de commande comme date de paiement ?")
+            )
+              choose(ordered);
+          }}
+        >
+          Reprendre la date de commande
+        </button>
+      )}
+      {error && <p role="alert">{error}</p>}
+      <button disabled={!date || busy} className="primary" onClick={apply}>
+        Enregistrer la date
+      </button>
+    </details>
+  );
+}
 export function Analytics({
+  onChange,
   devices,
   initial,
   demo,
@@ -143,6 +228,7 @@ export function Analytics({
 }: {
   devices: Device[];
   initial: string;
+  onChange: Update;
   demo: boolean;
   open: (d: Device) => void;
   back: () => void;
@@ -372,10 +458,53 @@ export function Analytics({
       </section>
       <section>
         <h2>
-          <ClipboardList /> Données à compléter · {gaps.length}
+          <ClipboardList /> Données à compléter ·{" "}
+          {gaps.reduce((n, g) => n + g.reasons.length + g.missing.length, 0)}
         </h2>
         {gaps.length ? (
-          gaps.map(({ d, reasons }) => link(d, reasons.join(" · ")))
+          gaps.map(({ d, reasons, missing }) => (
+            <article className="gapItem" key={d.id}>
+              {link(d, reasons.join(" · ") || "Dépenses")}
+              {!demo &&
+                reasons
+                  .filter(
+                    (r) =>
+                      r === "Date d’achat" ||
+                      (r === "Date de vente" && d.sale !== null),
+                  )
+                  .map((r) => (
+                    <DateFix key={r} d={d} field={r} save={onChange} />
+                  ))}
+              {missing.map(({ expense: e, part }) => (
+                <div key={e.id} className="expenseGap">
+                  <b>
+                    {[
+                      ...new Set(
+                        [
+                          part?.name,
+                          e.title,
+                          e.category,
+                          part?.supplier,
+                          money(e.amount),
+                        ].filter(Boolean),
+                      ),
+                    ].join(" · ")}
+                  </b>
+                  {demo ? (
+                    <small>Date de dépense manquante</small>
+                  ) : (
+                    <DateFix
+                      d={d}
+                      field="Date de dépense (paiement)"
+                      expenseId={e.id}
+                      ordered={part?.ordered}
+                      save={onChange}
+                    />
+                  )}
+                </div>
+              ))}
+            </article>
+          ))
         ) : (
           <small>Aucune information manquante détectée.</small>
         )}

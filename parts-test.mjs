@@ -160,7 +160,10 @@ try {
   await fill("quantity", "3");
   await input("price").pressSequentially("2,30");
   await fill("shipping", "1,10");
-  await fill("supplier", "Spareka");
+  await choose("supplier", "Amazon");
+  await choose("supplier", "Spareka");
+  await fill("ordered", "2024-12-01");
+  assert.equal(await input("paid").inputValue(), "");
   await choose("state", "Commandée");
   await loc(".parts input[type=file]").first().setInputFiles("public/192.png");
   await loc(".parts img").waitFor();
@@ -212,6 +215,7 @@ try {
       style: ".parts footer{position:static}",
       fullPage: true,
     });
+  assert.equal(await input("paid").inputValue(), "");
   await fill("received", "1");
   await save();
   await loc(".partEntry").first().waitFor();
@@ -229,6 +233,7 @@ try {
   await kit();
   await fill("price", "3,30");
   await choose("forecast", "false");
+  assert.equal(await input("paid").inputValue(), "");
   await save();
   await loc(".partEntry").first().waitFor();
   device = target(await data());
@@ -296,12 +301,23 @@ try {
   const sold = initial.find((d) => d.status === "Vendu");
   await add();
   await fill("name", "Test vendu");
+  await choose("supplier", "__other");
+  await fill("supplierName", " spareka ");
+  await input("rememberSupplier").check();
   await choose("device", sold.id);
   await choose("state", "Commandée");
   await save();
   await book();
   assert.equal((await data()).find((d) => d.id === sold.id).status, "Vendu");
   await open("Test vendu");
+  assert.equal(await input("supplier").inputValue(), "Spareka");
+  assert.equal(
+    await input("supplier")
+      .locator("option")
+      .filter({ hasText: /spareka/i })
+      .count(),
+    1,
+  );
   await choose("state", "Annulée");
   await save();
   await book();
@@ -319,7 +335,7 @@ try {
       state: "Reçue",
       price: 550,
       ref: null,
-      supplier: null,
+      supplier: "Ancien magasin",
     },
   ];
   legacy.expenses = [
@@ -338,6 +354,7 @@ try {
   await save();
   await book();
   const archive = (await data()).find((d) => d.id === "old");
+  assert.equal(archive.parts[0].supplier, "Ancien magasin");
   assert.equal(archive.status, "Archivé");
   assert.equal(archive.expenses.length, 1);
   assert.deepEqual(errors, []);

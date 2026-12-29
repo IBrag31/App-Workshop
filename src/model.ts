@@ -67,6 +67,7 @@ export const partSchema = z.strictObject({
   product: link,
   order: optional,
   ordered: date,
+  paid: z.iso.date().nullable().optional(),
   expected: date,
   arrived: date,
   carrier: optional,
@@ -149,6 +150,7 @@ export const schema = z.strictObject({
   original: cents,
   acquired: date,
   source: optional,
+  sourceDetail: text.nullable().optional(),
   condition: optional,
   specs: optional,
   notes: optional,
@@ -477,7 +479,26 @@ export const underway = (d: Device) =>
   ["Acquis", "Diagnostic", "En réparation", "Contrôle qualité"].includes(
     d.status,
   );
+export const sources = [
+  "Particulier – Leboncoin",
+  "Particulier – Autre",
+  "Don",
+  "BAO",
+  "Professionnel",
+  "Récupération autorisée",
+  "Autre",
+];
+export const conditions = [
+  "Très bon état",
+  "Bon état",
+  "Mauvais état",
+  "À restaurer",
+];
+// Projection en lecture, indépendante des dates et des champs financiers.
+export const inArchives = (d: Device) =>
+  d.status === "Archivé" || d.status === "Vendu";
 export function matchesStatus(d: Device, filter: string) {
+  if (filter === "Archivé") return inArchives(d);
   if (filter === "En cours") return underway(d);
   if (filter === statuses[3]) return waiting(d);
   if (filter === "Vendu") return sold(d);

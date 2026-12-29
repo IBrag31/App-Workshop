@@ -39,6 +39,9 @@ const device = schema.parse({
   status: "En attente de pièces",
   purchase,
   estimate,
+  source: "Ancien vendeur",
+  condition: "Ancien état",
+  acquired: "2024-12-01",
   checks: [{ label: "Essai de fonctionnement", done: false }],
   history: [
     { status: "En réparation", at: "2025-01-01T10:00:00.000Z" },
@@ -55,6 +58,7 @@ const device = schema.parse({
       price: amount,
       forecast: false,
       supplier: "Spareka",
+      ordered: "2025-01-03",
       expenseId: "paid",
     },
   ],
@@ -206,14 +210,47 @@ try {
   ]);
   assert.equal(await loc(".liveDevices button").count(), 1);
   await screen("resume");
+  await loc(".analyticsLink").click();
+  assert((await loc(".expenseGap").innerText()).includes("Spareka"));
+  await loc(".expenseGap summary").click();
+  await click("Reprendre la date de commande");
+  assert.equal(await loc("[name=payment]").inputValue(), "2025-01-03");
+  await field("payment", "2025-01-05");
+  await screen("paiement");
+  await click("Enregistrer la date");
+  await loc(".expenseGap").waitFor({ state: "detached" });
+  assert.equal(balance([await read()], "2025-01").expenses, amount);
+  await click("Retour");
+
   await cards.nth(2).click();
   await loc(".records button").click();
   await click("Réparation");
   await loc(".partEntry").click();
+  assert.equal(await loc("[name=paid]").inputValue(), "2025-01-05");
+  await field("paid", "2025-01-07");
+  assert.equal(await loc("[name=ordered]").inputValue(), "2025-01-03");
+  await loc("[name=supplier]").selectOption("__other");
+  await field("supplierName", "Atelier de test");
+  await loc("[name=rememberSupplier]").check();
+  await screen("commande");
   await click("Tout réceptionner");
   await click("Enregistrer");
   await loc(".partEntry").waitFor();
   let d = await read();
+  assert.equal(d.expenses.length, 1);
+  assert.equal(d.expenses[0].date, "2025-01-07");
+  await loc(".partEntry").click();
+  assert.equal(await loc("[name=paid]").inputValue(), "2025-01-07");
+  await field("arrived", "2025-01-10");
+  await click("Enregistrer");
+  await loc(".partEntry").waitFor();
+  d = await read();
+  assert.equal(d.expenses[0].date, "2025-01-07");
+  assert.equal(d.parts[0].arrived, "2025-01-10");
+  assert.equal(d.parts[0].supplier, "Atelier de test");
+  assert.equal(d.source, "Ancien vendeur");
+  assert.equal(d.condition, "Ancien état");
+  assert.equal(finance(d).potential, estimate - cost);
   assert(!waiting(d));
   assert.equal(d.status, "En réparation");
   assert.equal(finance(d).capital, cost);
@@ -243,6 +280,28 @@ try {
   assert.equal(balance([d], "2025-02").cost, cost);
   assert.equal(finance(d).actual, estimate - cost);
   console.log("Vente, capital, bénéfice, date et contrôle qualité OK");
+  await click("Retour");
+  await tab(1);
+  assert.equal(await loc(".records button").count(), 0);
+  await tab(4);
+  await click("Archives");
+  await screen("archives");
+  await loc(".records button").click();
+  await click("Modifier");
+  assert.equal(
+    await loc(".sheet [name=source]").inputValue(),
+    "Ancien vendeur",
+  );
+  assert.equal(
+    await loc(".sheet [name=condition]").inputValue(),
+    "Ancien état",
+  );
+  await field("sourceDetail", "Complément");
+  await screen("acquisition");
+  await click("Enregistrer");
+  await loc("button.status").waitFor();
+  assert.equal((await read()).status, "Vendu");
+  await click("Finances");
   await click("Modifier la vente");
   await field("sale", "10");
   await field("fee", "1,50");
@@ -259,8 +318,13 @@ try {
   assert.equal(finance(d).capital, cost);
   assert.equal(balance([d]).sales, 0);
   await click("Retour");
+  await tab(1);
+  await loc(".records button").first().waitFor();
   await tab(4);
   await click("Fournisseurs");
+  await loc(".suppliers .partList button")
+    .filter({ hasText: "Atelier de test" })
+    .waitFor();
   await click("Ajouter un fournisseur");
   await field("name", "Test local");
   await field("website", "https://example.org");
@@ -288,8 +352,13 @@ try {
   await start("");
   await load(buffer);
   assert.deepEqual(await read(), d);
+  await tab(1);
+  await loc(".records button").first().waitFor();
   await tab(4);
   await click("Fournisseurs");
+  await loc(".suppliers .partList button")
+    .filter({ hasText: "Atelier de test" })
+    .waitFor();
   await p.getByText(/Test renommé · Archivé/).waitFor();
   assert.deepEqual(errors, []);
   console.log(

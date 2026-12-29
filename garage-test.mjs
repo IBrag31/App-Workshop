@@ -47,6 +47,9 @@ try {
   await loc("header .primary").click();
   await field("type", "Four test");
   await field("brand", "Essai");
+  await loc("[name=source]").selectOption("Don");
+  await field("sourceDetail", "Test local");
+  await loc("[name=condition]").selectOption("À restaurer");
   await loc("[name=status]").selectOption("En réparation");
   await button("Finances");
   await field("purchase", "12,34");
@@ -66,6 +69,12 @@ try {
   await loc(".slot img").first().waitFor();
   await button("Enregistrer");
   await loc(".records img").waitFor();
+  await loc(".moreFilters summary").click();
+  await loc(".moreFilters select").first().selectOption("BAO");
+  assert.equal(await loc(".records button").count(), 0);
+  await loc(".moreFilters select").first().selectOption("Don");
+  await loc(".moreFilters select").last().selectOption("À restaurer");
+  await loc(".records img").waitFor();
   await loc("input[type=search]").fill("introuvable");
   assert.equal(await loc(".records button").count(), 0);
   await loc("input[type=search]").fill("essai");
@@ -73,6 +82,7 @@ try {
   await loc(".filters button").filter({ hasText: "En réparation" }).click();
   await first();
   await button("Modifier");
+  assert.equal(await loc("[name=sourceDetail]").inputValue(), "Test local");
   await field("ref", "REF-TEST");
   await button("Enregistrer");
   await button("Retour");
@@ -145,7 +155,12 @@ try {
   await button("Prévisualiser");
   await loc("summary").first().waitFor();
   await button("Confirmer l’import");
-  await loc(".records button").nth(2).waitFor();
+  await loc(".records button").nth(1).waitFor();
+  await button("Archives");
+  await loc(".records")
+    .getByText(/Sans date/)
+    .waitFor();
+  await button("Garage actif");
   await backup();
   await file(csv);
   assert(await p.getByText("Confirmer l’import").isDisabled());
@@ -177,6 +192,11 @@ try {
   await button("Retour");
   await p.reload();
   await tab(1);
+  assert.equal(
+    await loc(".records button").filter({ hasText: "REF-TEST" }).count(),
+    0,
+  );
+  await button("Archives");
   const record = loc(".records button").filter({ hasText: "REF-TEST" });
   assert.match(
     (await record.innerText()).replace(/\s/g, ""),
