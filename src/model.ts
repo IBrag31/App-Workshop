@@ -1,3 +1,4 @@
+import { referenceSchema, margin, ratios } from "./estimates.ts";
 import { scanSchema } from "./vision/scan.ts";
 import { z } from "zod";
 export const statuses = [
@@ -135,6 +136,7 @@ export function checkPart(p: Part) {
   return p;
 }
 export const schema = z.strictObject({
+  reference: referenceSchema.optional(),
   id: text,
   type: text,
   brand: optional,
@@ -278,12 +280,19 @@ export function finance(d: Device) {
     budget ? (d.purchase ?? 0) : 0,
   );
   const revenue = sold(d) ? d.sale : null;
-  const actual =
-    revenue === null || d.purchase === null ? null : revenue - cost;
-  const potential =
-    d.estimate === null || d.purchase === null
-      ? null
-      : d.estimate - cost - forecast;
+  const actual = margin(revenue, d.purchase === null ? null : cost);
+  const incomplete =
+    budget &&
+    d.reference &&
+    [
+      d.reference.quote.parts,
+      d.reference.quote.other,
+      d.reference.quote.travel,
+    ].includes(null);
+  const potential = margin(
+    d.estimate,
+    d.purchase === null || incomplete ? null : cost + forecast,
+  );
   const profit = sold(d) ? actual : potential;
   const investment = cost + (sold(d) ? 0 : forecast);
   const time =
@@ -297,8 +306,7 @@ export function finance(d: Device) {
     actual,
     potential,
     profit,
-    roi: investment && profit !== null ? (profit / investment) * 100 : null,
-    hour: time && profit !== null ? Math.round((profit * 60) / time) : null,
+    ...ratios(profit, investment, time / 60),
   };
 }
 export type Period = string | { from: string; to: string };
@@ -368,7 +376,7 @@ export function balance(list: Device[], period: Period = "") {
       }
     }
   }
-  const profit = unknown || missingCost ? null : sales - cost;
+  const profit = unknown || missingCost ? null : margin(sales, cost);
   return {
     sales,
     cost,
@@ -383,7 +391,7 @@ export function balance(list: Device[], period: Period = "") {
     entries,
     categories,
     average: count && profit !== null ? Math.round(profit / count) : null,
-    roi: cost && profit !== null ? (profit / cost) * 100 : null,
+    roi: ratios(profit, cost, null).roi,
   };
 }
 export const normalize = (s: string) =>

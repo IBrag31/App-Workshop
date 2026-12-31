@@ -26,7 +26,9 @@ import { db, demo, statuses, type Device } from "./data";
 import { Dashboard } from "./Dashboard";
 import { Scanner } from "./vision/Scanner";
 import type { Attachment } from "./vision/scan";
-import { Simulation } from "./Tools";
+import { RateSetting } from "./Tools";
+import { lazy, Suspense } from "react";
+const Simulation = lazy(() => import("./Simulation"));
 import { Garage, Rows } from "./Garage";
 import { Sheet } from "./Sheet";
 import { Transfer, StorageInfo } from "./Transfer";
@@ -57,6 +59,8 @@ function App() {
     [real, setReal] = useState<Device[]>([]),
     [isDemo, mode] = useState(true),
     [error, fail] = useState("");
+  const [simDirty, setSimDirty] = useState(false);
+  const [rate, setRate] = useState<number | null>(null);
   const [incoming, stage] = useState<Attachment>();
   const devices = isDemo ? demo : real;
   const [analysis, analyze] = useState<string>();
@@ -72,14 +76,23 @@ function App() {
   useEffect(() => {
     db.then(async (d) => {
       setReal(await readDevices());
+      setRate((await d.get("preferences", "hourlyRate"))?.value ?? null);
       mode((await d.get("preferences", "demo"))?.value ?? true);
       loaded(true);
     }).catch(unavailable);
   }, []);
   async function switchMode(value: boolean, destination = "") {
+    if (
+      value &&
+      page === 3 &&
+      simDirty &&
+      !confirm("Quitter sans enregistrer la simulation ?")
+    )
+      return;
     try {
       await (await db).put("preferences", { id: "demo", value });
       mode(value);
+      if (value && page === 3) go(0);
       show(destination);
 
       setFilter("");
@@ -187,7 +200,7 @@ function App() {
           modal === menu[2]
         }
       >
-        <main>
+        <main className={page === 3 ? "simMain" : undefined}>
           <header className={page === 2 ? "line visionHeader" : "line"}>
             <h1>
               {page === 2 ? "Workshop Vision" : page ? tabs[page] : "Workshop"}
@@ -251,7 +264,23 @@ function App() {
               }}
             />
           )}
-          {page === 3 && <Simulation />}
+          {page === 3 && (
+            <Suspense fallback={<p>Chargement…</p>}>
+              <Simulation
+                onDirty={setSimDirty}
+                demo={isDemo}
+                devices={devices}
+                rate={rate}
+                activate={() => switchMode(false)}
+                converted={async (id) => {
+                  const rows = await readDevices();
+                  setReal(rows);
+                  const d = rows.find((x) => x.id === id);
+                  if (d) open(d);
+                }}
+              />
+            </Suspense>
+          )}
           {page === 4 && (
             <section className="list">
               {[
@@ -297,7 +326,15 @@ function App() {
                 <button
                   key={i}
                   aria-current={page === i ? "page" : undefined}
-                  onClick={() => go(i)}
+                  onClick={() => {
+                    if (
+                      page !== 3 ||
+                      i === 3 ||
+                      !simDirty ||
+                      confirm("Quitter sans enregistrer la simulation ?")
+                    )
+                      go(i);
+                  }}
                 >
                   {i === 2 ? (
                     <em>
@@ -369,7 +406,8 @@ function App() {
                 <button className="primary" onClick={() => switchMode(!isDemo)}>
                   {isDemo ? "Ouvrir mon atelier" : "Afficher la démonstration"}
                 </button>
-                <p>Workshop · 0.6.2</p>
+                <RateSetting rate={rate} update={setRate} />
+                <p>Workshop · 0.7.0</p>
               </>
             ) : modal === menu[5] ? (
               <Transfer devices={real} done={refresh} />

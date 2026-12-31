@@ -265,7 +265,7 @@ try {
   await click("Exporter en JSON");
   const buffer = await readFile(await (await dl).path());
   const backup = JSON.parse(buffer.toString());
-  assert.equal(backup.version, 3);
+  assert.equal(backup.version, 4);
   assert.equal(backup.stock.length, 1);
   assert.equal(target(backup.devices).expenses[1].changes.at(-1).refund, 1100);
   assert(backup.stock[0].invoice && backup.stock[0].photo);

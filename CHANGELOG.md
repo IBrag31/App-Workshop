@@ -1,5 +1,12 @@
 # Journal de Workshop
 
+## 0.7.0 · Simuler
+
+- Calculs en direct, taux horaire fictif, négociation et comparaison de trois scénarios.
+- Historique IndexedDB avec duplication, modification, comparaison et suppression.
+- Conversion en projet dans le Garage avec conservation de l’estimation de référence et confirmation du prix payé.
+- Sauvegardes JSON v4 et restauration des anciens formats.
+
 ## 0.6.2 · Garage et pièces
 
 - Garage actif et Archives distincts, classement des ventes à la lecture sans réécriture.

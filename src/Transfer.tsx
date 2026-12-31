@@ -1,3 +1,5 @@
+import { simulationSchema, type Plan } from "./estimates";
+import { listPlans } from "./simulationStore";
 import { supplierSchema, checkDirectory, type Supplier } from "./suppliers";
 import { migrate } from "./model";
 import { useEffect, useState } from "react";
@@ -20,23 +22,35 @@ import {
 import { Download, FileUp } from "lucide-react";
 
 const format = "workshop";
-const version = 3;
+const version = 4;
 const backup = z.strictObject({
   format: z.literal(format),
   version: z.literal(version),
   devices: z.array(schema),
   stock: z.array(partSchema),
   suppliers: z.array(supplierSchema),
+  simulations: z.array(simulationSchema),
 });
-function download({
-  devices,
-  stock,
-  suppliers,
-}: Awaited<ReturnType<typeof inventory>>) {
+function download(
+  simulations: Plan[],
+  { devices, stock, suppliers }: Awaited<ReturnType<typeof inventory>>,
+) {
   const url = URL.createObjectURL(
-    new Blob([JSON.stringify({ format, version, devices, stock, suppliers })], {
-      type: "application/json",
-    }),
+    new Blob(
+      [
+        JSON.stringify({
+          format,
+          version,
+          devices,
+          stock,
+          suppliers,
+          simulations,
+        }),
+      ],
+      {
+        type: "application/json",
+      },
+    ),
   );
   const a = document.createElement("a");
   a.href = url;
@@ -115,6 +129,7 @@ async function load(file: File) {
   let restore = false;
   let stock: Part[] = [];
   let suppliers: Supplier[] = [];
+  let simulations: Plan[] = [];
   if (/\.json$/i.test(file.name)) {
     const parsed = JSON.parse(await file.text());
     if (Array.isArray(parsed)) rows = parsed;
@@ -124,12 +139,13 @@ async function load(file: File) {
         if (
           Object.keys(schema.shape).some(
             (k) =>
-              !["identifiers", "flow", "sourceDetail"].includes(k) &&
-              !Object.hasOwn(d, k),
+              !["identifiers", "flow", "sourceDetail", "reference"].includes(
+                k,
+              ) && !Object.hasOwn(d, k),
           )
         )
           throw Error("Sauvegarde incomplète");
-      if (parsed.version === 2 || parsed.version === 3) {
+      if ([2, 3, 4].includes(parsed.version)) {
         const idRequired = z.object({ id: z.string().trim().min(1) });
         z.object({
           devices: z.array(
@@ -151,7 +167,14 @@ async function load(file: File) {
         parsed.version = 3;
         parsed.suppliers = [];
       }
+      if (parsed.version === 3 && !Object.hasOwn(parsed, "simulations")) {
+        parsed.version = 4;
+        parsed.simulations = [];
+      }
       const result = backup.parse(parsed);
+      simulations = result.simulations;
+      if (new Set(simulations.map((s) => s.id)).size !== simulations.length)
+        throw Error("Simulation en double.");
       suppliers = checkDirectory(result.suppliers);
       rows = result.devices;
       stock = result.stock.map(checkPart);
@@ -182,7 +205,7 @@ async function load(file: File) {
       return Object.fromEntries(keys.map((k, j) => [k, row[j]]));
     });
   }
-  if (!rows.length && !stock.length && !suppliers.length)
+  if (!rows.length && !stock.length && !suppliers.length && !simulations.length)
     throw Error("Fichier vide");
   const devices = rows.map((row, i) => {
     try {
@@ -208,7 +231,13 @@ async function load(file: File) {
         image.src = src;
         await image.decode();
       }
-  return { devices: devices.map(migrate), restore, stock, suppliers };
+  return {
+    devices: devices.map(migrate),
+    restore,
+    stock,
+    suppliers,
+    simulations,
+  };
 }
 function duplicate(a: Device, b: Device) {
   if (a.id === b.id) return true;
@@ -246,6 +275,7 @@ export function Transfer({
     [busy, wait] = useState(false);
   const [restore, restoring] = useState(false);
   const [vendors, setVendors] = useState<Supplier[]>([]);
+  const [plans, setPlans] = useState<Plan[]>([]);
   const [loose, stock] = useState<Part[]>([]);
   const [paste, setPaste] = useState("");
   const fresh = rows.filter((r) => !r.skip).map((r) => r.d);
@@ -254,6 +284,7 @@ export function Transfer({
     set([]);
     stock([]);
     setVendors([]);
+    setPlans([]);
     wait(true);
     notify("Lecture locale…");
     try {
@@ -269,6 +300,8 @@ export function Transfer({
         (s) => !local.suppliers.some((l) => l.id === s.id),
       );
       checkDirectory([...local.suppliers, ...additions]);
+      const known = new Set(await (await db).getAllKeys("simulations"));
+      setPlans(result.simulations.filter((p) => !known.has(p.id)));
       setVendors(additions);
       restoring(result.restore);
       set(preview(devices, result.devices, result.restore));
@@ -291,7 +324,7 @@ export function Transfer({
     wait(true);
     try {
       const tx = (await db).transaction(
-        ["devices", "parts", "preferences"],
+        ["devices", "parts", "preferences", "simulations"],
         "readwrite",
       );
       const store = tx.objectStore("devices"),
@@ -318,6 +351,7 @@ export function Transfer({
         ...(vendors.length
           ? [prefs.put({ id: "suppliers", value: directory })]
           : []),
+        ...plans.map((p) => tx.objectStore("simulations").add(p)),
         ...fresh.map((d) => store.add(d)),
         ...loose.map((p) => parts.add(p)),
         tx.done,
@@ -332,14 +366,15 @@ export function Transfer({
   return (
     <>
       <p>
-        Sauvegarde JSON v3 · {devices.length} fiches réelles, photos, pièces et
-        justificatifs inclus. Fichier non chiffré à conserver en lieu sûr.
+        Sauvegarde JSON v4 · {devices.length} fiches réelles, photos, pièces et
+        justificatifs et simulations inclus. Fichier non chiffré à conserver en
+        lieu sûr.
       </p>
       <button
         className="primary"
         onClick={async () => {
           try {
-            download(await inventory());
+            download(await listPlans(), await inventory());
           } catch {
             notify("Export impossible. Vérifiez le stockage.");
           }
@@ -384,6 +419,7 @@ export function Transfer({
             set([]);
             stock([]);
             setVendors([]);
+            setPlans([]);
             notify("");
           }}
         />
@@ -429,7 +465,15 @@ export function Transfer({
       {vendors.map((s) => (
         <p key={s.id}>Fournisseur · {s.name}</p>
       ))}
-      {!!(rows.length || loose.length || vendors.length) && (
+      {plans.map((p) => (
+        <p key={p.id}>
+          Simulation ·{" "}
+          {[p.info.type, p.info.brand, p.info.model, p.info.date]
+            .filter(Boolean)
+            .join(" ") || "Sans titre"}
+        </p>
+      ))}
+      {!!(rows.length || loose.length || vendors.length || plans.length) && (
         <>
           <p>
             {loose.length} pièce(s) indépendante(s) · {fresh.length} à ajouter ·{" "}
@@ -447,7 +491,11 @@ export function Transfer({
           <button
             className="primary"
             disabled={
-              (!fresh.length && !loose.length && !vendors.length) || busy
+              (!fresh.length &&
+                !loose.length &&
+                !vendors.length &&
+                !plans.length) ||
+              busy
             }
             onClick={apply}
           >
@@ -486,7 +534,7 @@ export function StorageInfo() {
         width="90"
         alt="Workshop"
       />
-      <small>Version 0.6.2</small>
+      <small>Version 0.7.0</small>
       <p>{info}</p>
     </footer>
   );

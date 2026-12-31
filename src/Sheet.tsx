@@ -1,3 +1,4 @@
+import { EstimateReview } from "./Tools";
 import { sources, conditions } from "./model";
 import { Recap, CancelSale, Timeline } from "./Workflow";
 import {
@@ -613,6 +614,15 @@ export function Sheet({
           throw Error("Identité · saisissez une année entre 1800 et 2200.");
         if (!next.type?.trim()) throw Error("Renseignez le type d’appareil.");
         if (
+          original?.reference &&
+          pending(original) &&
+          !pending(next) &&
+          next.purchase === null
+        )
+          throw Error(
+            "Finances · renseignez le prix réellement payé, ou 0 pour un don.",
+          );
+        if (
           original &&
           pending(original) &&
           !pending(next) &&
@@ -730,6 +740,17 @@ export function Sheet({
   function changeStatus(status: Device["status"]) {
     popup(null);
     if (status === d.status) return;
+    if (
+      original?.reference &&
+      pending(original) &&
+      pending(d) &&
+      status !== d.status
+    ) {
+      begin();
+      patch({ status, purchase: null });
+      navigate(2);
+      return;
+    }
     if (edit) {
       patch({ status });
       return;
@@ -874,7 +895,7 @@ export function Sheet({
           <select
             name="status"
             value={d.status}
-            onChange={(e) => patch({ status: e.target.value })}
+            onChange={(e) => changeStatus(e.target.value as Device["status"])}
           >
             {d.status === statuses[3] && (
               <option value={statuses[3]}>À confirmer</option>
@@ -1110,6 +1131,13 @@ export function Sheet({
               "Investissement total",
               <>
                 <Investment d={d} />
+                {original?.reference && pending(original) && !pending(d) && (
+                  <p>
+                    Indiquez le prix réellement payé. Les frais estimés restent
+                    prévisionnels. Modifiez chaque ligne payée et décochez «
+                    Prévisionnelle » uniquement après paiement.
+                  </p>
+                )}
                 {edit &&
                   fields({
                     purchase: pending(d) ? "Achat envisagé" : "Prix d’achat",
@@ -1117,6 +1145,7 @@ export function Sheet({
                   })}
               </>,
             )}
+            <EstimateReview d={d} />
             {group("expenses")}
             {d.expenses.some((e) => e.changes?.length) && (
               <section className="block">

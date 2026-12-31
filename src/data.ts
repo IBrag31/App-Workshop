@@ -10,16 +10,6 @@ export type Expense = Related & {
 };
 export type Sale = Related & { amountCents: number; date: string };
 export type Photo = Related & { blob: Blob };
-export type Simulation = {
-  id: string;
-  purchase: number;
-  parts: number;
-  travel: number;
-  other: number;
-  hours: number;
-  rate: number;
-  resale: number;
-};
 export const db = openDB("workshop", 1, {
   upgrade(database, old) {
     if (old < 1)

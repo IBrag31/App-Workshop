@@ -1,4 +1,4 @@
-# App-Workshop 0.6.2
+# App-Workshop 0.7.0
 
 PWA en français pour la réparation et la revente d’électroménager. React, TypeScript, Vite et IndexedDB. Aucun service distant requis.
 
@@ -27,13 +27,13 @@ Le bouton retour ramène à la recherche, aux filtres et à la position précéd
 
 Le crayon ouvre l’édition. Les ajouts, changements de photo et contrôles cochés sont à valider avec **Enregistrer**. **Annuler** permet d’abandonner le brouillon. En consultation, la pastille de statut agit directement sur le dossier. Le menu à trois points donne accès à l’archivage, à la restauration et à la suppression définitive avec confirmation.
 
-La mise à jour 0.6.2 réutilise la base et les dossiers existants sans import initial. Ne pas réimporter les données pour mettre à jour l’application. Les sauvegardes 0.2.1 restent lisibles. Les nouveaux champs facultatifs ne sont pas destinés à une restauration dans une ancienne version de Workshop.
+La mise à jour 0.7.0 réutilise la base et les dossiers existants sans import initial. Ne pas réimporter les données pour mettre à jour l’application. Les sauvegardes 0.2.1 restent lisibles. Les nouveaux champs facultatifs ne sont pas destinés à une restauration dans une ancienne version de Workshop.
 
 ## Sauvegarde et import privés
 
 1. Dans l’atelier réel, choisir **Plus → Sauvegardes → Exporter en JSON**. Conserver une copie datée hors de l’application. Ce fichier non chiffré contient les fiches et les photos. Ne jamais le placer dans le dépôt ni dans public.
 2. Choisir un fichier dans la même rubrique ou coller le texte CSV ou JSON et toucher **Prévisualiser**. Déplier les lignes pour vérifier les montants, les statuts et les doublons. Fermer pour annuler. Seul **Confirmer l’import** écrit les données, dans une transaction unique.
-3. Le JSON de sauvegarde Workshop v3 utilise les centimes. La restauration ajoute les identifiants absents et ne remplace jamais une fiche existante. Pour récupérer une version divergente, conserver les deux exports et comparer dans un autre profil vide.
+3. Le JSON de sauvegarde Workshop v4 utilise les centimes. La restauration ajoute les identifiants absents et ne remplace jamais une fiche existante. Pour récupérer une version divergente, conserver les deux exports et comparer dans un autre profil vide.
 4. Les imports simples acceptent un CSV UTF-8 avec en-têtes, un tableau JSON d’objets ou la première feuille XLSX. Utiliser des dates AAAA-MM-JJ, des références au format texte et des prix en euros avec point ou virgule, sans symbole. Laisser les valeurs inconnues vides. Fournir type et status (libellé exact du Garage, hors Archivé). Un id stable est recommandé. La détection compare aussi série et marque ou, à défaut, type, marque, référence, date d’acquisition, achat et vente. Deux appareils strictement semblables peuvent être signalés comme doublons. Les distinguer par numéro de série.
 
 Colonnes acceptées pour l’import simple, toutes facultatives sauf type et status.
@@ -58,7 +58,7 @@ IndexedDB reste local. Safari et l’application installée peuvent avoir des es
 ## Maintenance
 
 - src/model.ts contient les règles et les modèles. src/data.ts gère IndexedDB. Pour une migration, augmenter la version de la base workshop et ajouter une étape conditionnelle sur oldVersion dans upgrade en préservant les précédentes.
-- src/main.tsx gère les onglets, les fiches et les préférences. Dashboard.tsx et Tools.tsx portent le résumé et la simulation. src/vision contient le scanner.
+- src/main.tsx gère les onglets, les fiches et les préférences. Dashboard.tsx et Simulation.tsx portent le résumé et la simulation. src/vision contient le scanner.
 - public/logo.svg sert de favicon. Exécuter `node icons.mjs` pour régénérer les PNG puis reconstruire.
 - Pendant la prévisualisation sur le port 4173, lancer `node check.mjs`, `node garage-test.mjs` et `node finance-test.mjs`. Définir CHROMIUM si le binaire est ailleurs que dans /usr/bin/chromium. Le test utilise un profil temporaire.
 
@@ -102,7 +102,7 @@ Ouvrir **Résumé → Pièces détachées** ou **Plus → Pièces détachées**.
 - Pour un achat déjà comptabilisé, choisir **Finances → Dépense de l’appareil** puis la ligne existante. Si le détail est inconnu, conserver le total livraison comprise. Une ligne ne peut être rattachée qu’à une seule fiche pièce. Pour un lot, utiliser la quantité. Une facture groupée doit être ventilée manuellement avant d’associer plusieurs références.
 - Pour une nouvelle dépense, sélectionner explicitement **Créer une dépense**, renseigner le montant et choisir sa nature. La prévision est proposée par défaut. Ni le statut de la commande ni sa réception ne transforment une prévision en dépense réelle. Sans liaison, la pièce reste hors des calculs de l’appareil.
 - Une annulation ou un retour neutralise une prévision liée. Pour une dépense réelle, saisir le montant cumulé effectivement remboursé. Le montant net est actualisé sur la ligne d’origine après confirmation. Les changements sont visibles dans Finances. Une dissociation ou une suppression de pièce conserve la dépense. Pour rattacher la pièce, réutiliser cette ligne.
-- Enregistrer les changements avant de quitter. Les photos JPEG, PNG, WebP et les factures PDF ou images sont stockées localement. Les sauvegardes JSON v3 incluent ces fichiers et le stock. Les sauvegardes v1 et v2 restent importables. Exporter une copie avant la mise à jour, sans désinstaller Workshop ni réimporter les dossiers existants.
+- Enregistrer les changements avant de quitter. Les photos JPEG, PNG, WebP et les factures PDF ou images sont stockées localement. Les sauvegardes JSON v4 incluent ces fichiers et le stock. Les sauvegardes v1 et v2 restent importables. Exporter une copie avant la mise à jour, sans désinstaller Workshop ni réimporter les dossiers existants.
 
 Pendant la prévisualisation de production, lancer aussi `node parts-test.mjs` et `node vision-test.mjs`. Voir le [rapport de la mission](RAPPORT-051.md) et le [journal des modifications](CHANGELOG.md).
 
@@ -137,3 +137,18 @@ Lancer `node analytics-test.mjs` pendant la prévisualisation de production. Voi
 - **Workshop Analytics → Données à compléter** permet de renseigner la date manquante directement pour la dépense identifiée. Vérifier la désignation, le fournisseur et le montant puis choisir Enregistrer la date. Les dates d’achat et les dates de vente avec montant connu sont aussi accessibles. Si la date reste inconnue, laisser la ligne en attente.
 
 Voir le [rapport technique de la mission](RAPPORT-0611.md).
+
+## Simuler · 0.7.0
+
+Dans **Plus → Paramètres**, définir si souhaité un taux horaire fictif. Il s’applique aux nouvelles simulations. L’historique conserve les taux saisis. Ce réglage local reste propre à l’installation.
+
+1. Ouvrir **Simuler**. Renseigner les coûts en euros, le temps en heures décimales (1,5 pour 1 h 30) et la revente envisagée. Le point et la virgule sont acceptés. Saisir zéro pour un coût absent. Un tiret indique un montant manquant ou une division impossible.
+2. Saisir le bénéfice souhaité dans Négociation. Un écart positif indique la réduction à obtenir. Un maximum négatif signifie que le prix de revente envisagé est insuffisant, même pour un appareil gratuit.
+3. Facultatif, passer à Trois scénarios. Le mode simple correspond au scénario réaliste. Les deux autres scénarios commencent vides, hormis le taux par défaut. Les remplir séparément ou copier le scénario réaliste. Le mode simple conserve les autres valeurs.
+4. Compléter les informations facultatives, puis enregistrer. L’historique permet de rouvrir, modifier, dupliquer, supprimer et comparer jusqu’à trois opportunités selon leur scénario sélectionné. En démonstration, passer à l’atelier réel pour enregistrer. Réinitialiser démarre une nouvelle simulation.
+5. Pour créer une fiche, sélectionner le scénario voulu et confirmer. Indiquer une catégorie si elle manque. La fiche Acquisition envisagée ne génère ni coût réel ni capital. Les lignes estimées sont prévisionnelles. Une seconde ouverture retrouve cette fiche. Changer ou supprimer la simulation ne réécrit pas la référence de départ dans la fiche.
+6. Sur la fiche, choisir Acquis. Renseigner le prix effectivement payé, y compris zéro pour un don. Corriger chaque dépense avant de décocher Prévisionnelle et renseigner sa date. Pour une pièce déjà budgétée, relier la dépense existante dans Parts. Ne pas compter deux fois une même dépense. Dans Finances, comparer les chiffres de départ et les chiffres réels.
+
+L’export JSON v4 contient les simulations enregistrées et les références attachées aux fiches. La restauration accepte les versions 1 à 4 et ajoute uniquement les identifiants absents. Utiliser une version récente de Workshop pour lire les nouveaux exports. Exporter une sauvegarde avant toute mise à jour. Pour vérifier ce parcours sur une prévisualisation de production, lancer `node simulation-test.mjs`.
+
+Voir le [rapport de la mission 07](RAPPORT-07.md).
