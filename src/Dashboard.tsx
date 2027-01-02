@@ -237,62 +237,68 @@ export function Dashboard({
           </button>
         ))}
       </details>
-      <div className="line">
-        <h2>Appareils en cours · {repairs.length}</h2>
-        <button className="link" onClick={() => go(1, "En cours")}>
-          Tout voir <ChevronRight size={16} />
-        </button>
-      </div>
-      {rows(repairs)}
-      <div className="line">
-        <h2>Suivi des commandes</h2>
-        <button className="link" onClick={parts}>
-          Pièces <ChevronRight size={16} />
-        </button>
-      </div>
-      <section className="orderBrief">
-        <div className="line">
-          {[
-            ["À commander", orders.length - ordered.length],
-            ["Commandées", ordered.length],
-            [
-              "Partielles",
-              ordered.filter(
-                ({ p }) => p.received > 0 && p.received < p.quantity,
-              ).length,
-            ],
-          ].map(([k, n]) => (
-            <div key={k}>
-              <b>{n}</b>
-              <small>{k}</small>
-            </div>
-          ))}
+      <div className="follow">
+        <div>
+          <div className="line">
+            <h2>Appareils en cours · {repairs.length}</h2>
+            <button className="link" onClick={() => go(1, "En cours")}>
+              Tout voir <ChevronRight size={16} />
+            </button>
+          </div>
+          {rows(repairs)}
         </div>
-        {orders.slice(0, 3).map(({ p, owner }) => (
-          <button key={p.id} onClick={parts}>
-            <span>
-              {p.name} · {p.supplier || "Fournisseur à préciser"}
-              <small>
-                {owner} · {p.state} · {p.received}/{p.quantity}
-              </small>
-              {p.expected && (
-                <small>
-                  Livraison prévue le{" "}
-                  {p.expected.split("-").reverse().join("/")}
-                </small>
-              )}
-            </span>
-            <i className="round">
-              <ChevronRight />
-            </i>
-          </button>
-        ))}
-        {orders.length > 3 && (
-          <button className="link" onClick={parts}>
-            Tout voir ({orders.length})
-          </button>
-        )}
-      </section>
+        <div>
+          <div className="line">
+            <h2>Suivi des commandes</h2>
+            <button className="link" onClick={parts}>
+              Pièces <ChevronRight size={16} />
+            </button>
+          </div>
+          <section className="orderBrief">
+            <div className="line">
+              {[
+                ["À commander", orders.length - ordered.length],
+                ["Commandées", ordered.length],
+                [
+                  "Partielles",
+                  ordered.filter(
+                    ({ p }) => p.received > 0 && p.received < p.quantity,
+                  ).length,
+                ],
+              ].map(([k, n]) => (
+                <div key={k}>
+                  <b>{n}</b>
+                  <small>{k}</small>
+                </div>
+              ))}
+            </div>
+            {orders.slice(0, 3).map(({ p, owner }) => (
+              <button key={p.id} onClick={parts}>
+                <span>
+                  {p.name} · {p.supplier || "Fournisseur à préciser"}
+                  <small>
+                    {owner} · {p.state} · {p.received}/{p.quantity}
+                  </small>
+                  {p.expected && (
+                    <small>
+                      Livraison prévue le{" "}
+                      {p.expected.split("-").reverse().join("/")}
+                    </small>
+                  )}
+                </span>
+                <i className="round">
+                  <ChevronRight />
+                </i>
+              </button>
+            ))}
+            {orders.length > 3 && (
+              <button className="link" onClick={parts}>
+                Tout voir ({orders.length})
+              </button>
+            )}
+          </section>
+        </div>
+      </div>
     </>
   );
 }

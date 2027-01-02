@@ -1,3 +1,4 @@
+import { viewport } from "./viewport";
 import { useEffect, useState } from "react";
 import {
   RotateCcw,
@@ -184,7 +185,7 @@ export default function Simulation({
     show(false);
     notify(duplicate ? "Copie à enregistrer." : "");
     reset((n) => n + 1);
-    window.scrollTo(0, 0);
+    viewport().scrollTo(0, 0);
   }
   async function run(fn: () => Promise<void>) {
     if (busy) return;
@@ -250,7 +251,7 @@ export default function Simulation({
                     load(await listPlans());
                     check([]);
                     show(true);
-                    window.scrollTo(0, 0);
+                    viewport().scrollTo(0, 0);
                   })
             }
           >

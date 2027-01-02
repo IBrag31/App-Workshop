@@ -1,3 +1,4 @@
+import { viewport } from "./viewport";
 import { useEffect, useState } from "react";
 import {
   ChevronLeft,
@@ -100,7 +101,7 @@ export function Parts({ back, device, focus, activate }: Props) {
   const current = entries.find((e) => e.part.id === selected);
   function open(id: string) {
     select(id);
-    window.scrollTo(0, 0);
+    viewport().scrollTo(0, 0);
   }
   function close() {
     if (device) back();
@@ -517,7 +518,7 @@ function Editor({
     );
   }
   return (
-    <main className="parts">
+    <main className="parts editing">
       <form
         onSubmit={(e) => {
           e.preventDefault();

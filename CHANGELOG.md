@@ -1,5 +1,12 @@
 # Journal de Workshop
 
+## 0.8.1 · Interface adaptative
+
+- Défilement du contenu séparé des cinq onglets et prise en compte du clavier.
+- Navigation latérale rétractable à partir de 768 px, ouverte par défaut à 1 200 px.
+- Grilles du Résumé, des listes et des graphiques adaptées à la largeur utile.
+- Conservation de la préférence locale, des dossiers et des calculs sans migration.
+
 ## 0.7.0 · Simuler
 
 - Calculs en direct, taux horaire fictif, négociation et comparaison de trois scénarios.

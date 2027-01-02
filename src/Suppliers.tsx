@@ -1,3 +1,4 @@
+import { viewport } from "./viewport";
 import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, Plus, ExternalLink } from "lucide-react";
 import { db } from "./data";
@@ -70,7 +71,7 @@ export function Suppliers({ back }: { back: () => void }) {
       load(list);
       edit(undefined);
       fail("");
-      window.scrollTo(0, 0);
+      viewport().scrollTo(0, 0);
     } catch (e) {
       fail(
         e instanceof Error && e.name !== "ZodError"
@@ -80,7 +81,7 @@ export function Suppliers({ back }: { back: () => void }) {
     }
   }
   return (
-    <main className="parts suppliers">
+    <main className={draft ? "parts suppliers editing" : "parts suppliers"}>
       <header className="line">
         <button
           aria-label="Retour"
@@ -130,7 +131,7 @@ export function Suppliers({ back }: { back: () => void }) {
                   key={s.id}
                   onClick={() => {
                     edit(s);
-                    window.scrollTo(0, 0);
+                    viewport().scrollTo(0, 0);
                   }}
                 >
                   <span>

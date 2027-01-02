@@ -1,3 +1,4 @@
+import { viewport } from "./viewport";
 import { EstimateReview } from "./Tools";
 import { sources, conditions } from "./model";
 import { Recap, CancelSale, Timeline } from "./Workflow";
@@ -367,7 +368,7 @@ export function Sheet({
   }
   function navigate(i: number) {
     move(i);
-    window.scrollTo(0, 0);
+    viewport().scrollTo(0, 0);
   }
   function card(
     id: string,
@@ -803,7 +804,7 @@ export function Sheet({
             fail("Impossible de recharger la fiche.");
           }
           focusPart("");
-          window.scrollTo(0, 0);
+          viewport().scrollTo(0, 0);
         }}
       />
     );
@@ -814,14 +815,14 @@ export function Sheet({
           target={d}
           back={() => {
             scan(false);
-            window.scrollTo(0, 0);
+            viewport().scrollTo(0, 0);
           }}
           attach={(photo) => {
             update(attach(d, photo));
             markDirty(true);
             editing(true);
             scan(false);
-            window.scrollTo(0, 0);
+            viewport().scrollTo(0, 0);
           }}
         />
       </main>
@@ -944,7 +945,7 @@ export function Sheet({
               className="link"
               onClick={() => {
                 scan(true);
-                window.scrollTo(0, 0);
+                viewport().scrollTo(0, 0);
               }}
             >
               <ScanLine size={21} />
@@ -1060,7 +1061,7 @@ export function Sheet({
                         disabled={edit || readonly || busy}
                         onClick={() => {
                           focusPart(p.id);
-                          window.scrollTo(0, 0);
+                          viewport().scrollTo(0, 0);
                         }}
                       >
                         <span>
@@ -1085,7 +1086,7 @@ export function Sheet({
                           disabled={busy}
                           onClick={() => {
                             focusPart("pick");
-                            window.scrollTo(0, 0);
+                            viewport().scrollTo(0, 0);
                           }}
                         >
                           Associer une pièce existante
@@ -1099,7 +1100,7 @@ export function Sheet({
                     aria-label="Ajouter une pièce"
                     onClick={() => {
                       focusPart("new");
-                      window.scrollTo(0, 0);
+                      viewport().scrollTo(0, 0);
                     }}
                   >
                     <Plus />

@@ -1,3 +1,4 @@
+import { viewport } from "../viewport";
 import { useEffect, useRef, useState } from "react";
 import {
   ScanLine,
@@ -143,7 +144,7 @@ export function Scanner({
       if (!photo.naturalWidth) throw Error();
       image(photo);
       change({ ...initial, crop });
-      window.scrollTo(0, 0);
+      viewport().scrollTo(0, 0);
     } catch {
       fail("Impossible de décoder cette image. Importez un JPEG ou un PNG.");
     }
@@ -168,7 +169,7 @@ export function Scanner({
       }
       signal.throwIfAborted();
       stage("Préparation de l’image");
-      window.scrollTo(0, 0);
+      viewport().scrollTo(0, 0);
       await pause();
       const c = region(img, frame);
       if (Math.min(c.width, c.height) < 24)
@@ -447,7 +448,7 @@ export function Scanner({
                 confirm("Abandonner les corrections et reprendre le cadrage ?")
               ) {
                 setResult(undefined);
-                window.scrollTo(0, 0);
+                viewport().scrollTo(0, 0);
               }
             }}
           >

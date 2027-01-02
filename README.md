@@ -1,4 +1,4 @@
-# App-Workshop 0.7.0
+# App-Workshop 0.8.1
 
 PWA en français pour la réparation et la revente d’électroménager. React, TypeScript, Vite et IndexedDB. Aucun service distant requis.
 
@@ -7,6 +7,14 @@ PWA en français pour la réparation et la revente d’électroménager. React, 
 Avec Node 24, lancer `npm ci` puis `npm run dev`. Pour tester la PWA, utiliser `npm run build` puis `npm run preview -- --host 127.0.0.1`. Le service worker est généré uniquement pour la production. Servir tout le contenu de dist sur une origine HTTPS dédiée ou sur localhost. La base Vite est fixée à `/App-Workshop/`. Éviter l’ouverture directe du fichier HTML.
 
 Sur iPhone ou iPad, ouvrir l’URL HTTPS dans Safari, choisir Partager puis Sur l’écran d’accueil et confirmer. Sur macOS compatible, utiliser Ajouter au Dock dans Safari. Ouvrir une première fois en ligne depuis l’icône et attendre la mise en cache avant de déconnecter le réseau.
+
+## Navigation adaptative
+
+La largeur de la fenêtre détermine la présentation. En dessous de 768 px, cinq onglets restent sous le contenu défilant. Entre 768 et 1 199 px, la barre latérale affiche par défaut ses pictogrammes. À partir de 1 200 px, elle affiche aussi ses libellés. Le bouton supérieur de la barre inverse ce choix et le mémorise sur cette installation. Survoler un pictogramme pour afficher son nom ou utiliser Tab et Entrée. Les fiches et la prise de vue conservent leur mode immersif.
+
+Le changement de taille ne change ni l’atelier ni les données. La préférence d’affichage appartient à cette fenêtre d’installation via le stockage local de son origine. Elle ne fait pas partie des sauvegardes. Une sauvegarde de l’atelier est recommandée avant chaque mise à jour. Ne pas effacer les données du site.
+
+Après compilation, lancer la prévisualisation puis `node adaptive-test.mjs` avec Chromium. Pour conserver les captures, définir SHOTS vers un répertoire existant. Voir [le rapport de validation](RAPPORT-081.md).
 
 ## Premier usage
 
